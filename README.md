@@ -42,6 +42,68 @@ We split the work at the bridge, so each of us owns one half of the pipeline.
 
 Person 2 does not have to wait for Person 1. Everything in Part 2 can be built and tested with one flat pass-on chance first, then switched to the learned probabilities when they are ready.
 
-## Status
+## Setup
 
-The code, notebooks and results are being added next. This README will be updated with setup and run instructions.
+```bash
+git clone https://github.com/isaacolivamoreno/influence-maximization.git
+cd influence-maximization
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python scripts/download_data.py        # SNAP ego-Facebook into data/raw (git-ignored)
+pytest -q                              # quick tests
+```
+
+**Random seed:** every random draw uses seed **42** (`src/config.py`). Per-run and per-scenario seeds are derived from 42 with `derive_seed(...)`, and every notebook sets it in its first cell.
+
+**Gurobi (Part 2):** the `gurobipy` installed by pip comes with a size-limited trial license (about 2,000 variables and constraints), which is too small for the seeding IP on a full ego network. The free academic license is at https://www.gurobi.com/academia/academic-program-and-licenses/ ; activate it with `grbgetkey <key>` while on the campus network or the Berkeley VPN. If Gurobi is missing or rejects a model as too large, `src/exact_ip.py` prints a message and falls back to HiGHS through `scipy.optimize.milp`.
+
+## Notebooks (in order)
+
+| Notebook | Content | Owner |
+| --- | --- | --- |
+| `notebooks/01_eda.ipynb` | graph statistics, degree distribution, components, the 10 ego networks, network picture | Person 1 |
+| `notebooks/02_features_and_pairs.ipynb` | friend / non-friend pairs, shared profile features, train/test split | Person 1 |
+| `notebooks/03_part1_training_optimizers.ipynb` | 9 optimizers on 10 ego networks: loss curves, final loss, AUC, time, ranks, step-size sensitivity, SPSA gap vs feature count | Person 1 |
+| `notebooks/04_bridge_probabilities.ipynb` | p_uv per ego network per optimizer, how much they differ across optimizers, hand-off files | Person 1 |
+| 05 to 09 | cascades and SAA, IP and greedy, relaxation optimizers, SPSA policy search, key experiment | Person 2 / shared (not built yet) |
+
+The notebooks are committed with their outputs. To rerun them: `jupyter nbconvert --to notebook --execute --inplace notebooks/0X_*.ipynb`.
+The builder scripts `notebooks/make_0X_*.py` regenerate the notebook sources.
+
+## How to run Part 1
+
+```bash
+python scripts/run_part1.py      # 10 egos x 9 optimizers x 4 step sizes x 3 runs, about 3 minutes
+python scripts/run_bridge.py     # bridge hand-off files in data/processed/
+```
+
+Smaller check: `python scripts/run_part1.py --egos 0 3980 --iters 100 --seeds 1`.
+
+## Part 1 results in brief (seed 42, 300 iterations, best step size per method)
+
+* **Training loss:** L-BFGS is lowest on 9 of 10 ego networks (average rank 1.2), then AdaGrad, RMSProp, Adam.
+* **Test AUC:** L-BFGS best on average (average rank 2.1); AdaGrad, RMSProp and Adam are within about 0.005 of it. The gradient-based methods reach similar models; they differ in speed.
+* **Time:** minibatch methods (SGD, momentum, RMSProp, AdaGrad, Nesterov, Adam) about 0.25 to 0.3 s total over 10 ego networks; GD, SPSA and L-BFGS 10 to 25 times slower.
+* **SPSA** is last on all 10 ego networks at 300 iterations; more iterations and a larger gain close much of the gap. No clear trend of its deficit with the number of feature columns.
+* **Bridge:** with s = 0.1, learned p_uv are mostly 0.02 to 0.1. Gradient-based optimizers give nearly identical p_uv (Spearman vs L-BFGS about 0.98 to 1.00); SPSA's p_uv differ more (about 0.81).
+
+Details and figures: `results/part1/` and notebooks 03 and 04.
+
+## Repository layout
+
+```
+data/raw/          SNAP files (git-ignored), data/processed/ bridge hand-off files
+docs/              project_plan.md (current merged plan), course guidelines, earlier pitch and guide
+notebooks/         01 to 04 (Part 1), executed
+results/part1/     Part 1 CSVs and figures
+scripts/           download_data.py, run_part1.py, run_bridge.py, nbtools.py
+src/               data, logreg (Part 1), bridge, experiments_part1, plots; Part 2 modules (cascades, exact_ip, greedy, relaxation, policy, baselines, evaluate)
+tests/             pytest tests for Part 1
+report/            report drafts (empty for now)
+```
+
+`docs/project_plan.md` is the current plan (merged plan). The earlier `docs/INDENG240_Project_Pitch.pdf` and `docs/INDENG240_Project_Guide.pdf` describe the group guide that the merged plan builds on; where they differ, the merged plan wins.
+
+## Deliverables and grading
+
+Due **Wed Dec 16, 2026** on Gradescope (no time of day stated; check Gradescope). Report 3 to 6 pages plus appendix (code, extra figures), video 5 to 10 minutes with its link at the top of the PDF. Grading dimensions: problem description and motivation; methodology and technical contributions; discussion of results; video.
