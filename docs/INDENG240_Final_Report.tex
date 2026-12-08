@@ -21,7 +21,7 @@
 % Insert the Box or Google Drive share URL between these braces.
 \newcommand{\VideoURL}{}
 \newcommand{\NoVideoURL}{}
-\hypersetup{pdftitle={Who Should We Seed?},pdfsubject={INDENG 240 final report}}
+\hypersetup{pdftitle={Ten People, One Message},pdfsubject={INDENG 240 final report}}
 \color{Ink}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{7pt}
@@ -34,7 +34,7 @@
 \fancyhf{}
 \fancyhead[L]{\small\bfseries\color{black} INDENG 240 / OPTIMIZATION ANALYTICS}
 \fancyhead[R]{\small\color{Muted} UC BERKELEY \enspace|\enspace FALL 2026}
-\fancyfoot[L]{\small\color{black} Who Should We Seed?}
+\fancyfoot[L]{\small\color{black} Ten People, One Message}
 \fancyfoot[R]{\small\bfseries\color{black} \thepage}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{Line}\leaders\hrule height .5pt\hfill}}
 \renewcommand{\footrulewidth}{0pt}
@@ -68,9 +68,9 @@
 \vspace*{1.02in}
 {\large\bfseries INDENG 240 Final Project\par}
 \vspace{13pt}
-{\color{black}\bfseries\fontsize{37}{42}\selectfont Who Should We Seed?\par}
+{\color{black}\bfseries\fontsize{37}{42}\selectfont Ten People, One Message\par}
 \vspace{6pt}
-{\color{black}\fontsize{18}{22}\selectfont How training choices shape influence\\maximization on Facebook\par}
+{\color{black}\fontsize{18}{22}\selectfont How model training and seed selection shape\\simulated message spread in Facebook networks\par}
 \vspace{18pt}
 {\large UC Berkeley \enspace|\enspace Optimization Analytics \enspace|\enspace Fall 2026\par}
 
@@ -359,13 +359,17 @@ To separate changes in the training method from changes in the simulation draw, 
 \smallrule
 \captiontext{Figure 5. Five-run CELF comparison across ten ego networks. Shorter bars in the left column mean more names changed. The right column gives absolute differences in the two groups' average reach, relative to their midpoint. Blue groups the basic gradient methods, violet the adaptive methods, and orange marks SPSA. All probability models are compared with L-BFGS. From Notebook 09.}
 
-With L-BFGS fixed, the groups shared 3.57 names on average. Switching to a different trained model left 4.92--7.60 names in common. Even in the comparison where about six names changed, the groups' reach differed by just 0.37\pct{} on average. The largest individual reach difference between trained models was 1.41\pct{}. The flat model used the same mean forwarding chance on every edge and reached 0.33\pct{} fewer people on average under L-BFGS evaluation.
+Redrawing scenarios with L-BFGS fixed left 3.57 names in common and changed average reach by 0.37\pct{}. Changing the training method left 4.92--7.60 names in common, with a largest individual reach difference of 1.41\pct{}. The flat model used the same mean forwarding chance on every edge and reached 0.33\pct{} fewer people on average under L-BFGS evaluation.
 
 \subhead{What the answer depends on}
 
-The data records friendships and profile attributes. We assumed how messages would be forwarded, including the 0.1 scale and independent edge draws, and evaluated reach under the L-BFGS model. The ten ego networks can share users, and test pairs can share people with training pairs. The comparisons describe these networks and this model. Observed sharing data would let us test whether the same patterns appear in actual cascades.
+The data records friendships and profile attributes. We simulated forwarding with independent edge draws and scored all groups under the L-BFGS model. Networks and training and test pairs can share people. Observed sharing data would let us test whether these results hold in practice.
 
-\textbf{Conclusion.} If the goal is strong simulated reach, CELF is a practical first choice for this setup. If the specific names matter, report how often they are selected across scenario draws. A single list of ten can look definitive even when several alternatives perform almost identically.
+\subhead{What matters at scale}
+
+For a larger network, test mini-batch Adam to train the model and CELF to choose the seeds. Adam trains on small batches and took roughly one twenty-fifth of the time L-BFGS took, with a 0.19\pct{} average difference in simulated reach. Our 4,039-person test used a fixed 1\pct{} forwarding chance. Training and seeding together still need a larger test.
+
+With a limited outreach budget, a campus event or volunteer drive could use this approach to choose initial contacts from different circles. Groups with similar reach offer alternatives when someone is unavailable. If the names matter, report how often each person is selected across simulations.
 
 \newpage
 \begingroup
