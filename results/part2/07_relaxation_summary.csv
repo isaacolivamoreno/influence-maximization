@@ -1,0 +1,8 @@
+method,mean_pct_of_IP,worst_pct_of_IP,mean_pct_of_IP_fresh,mean_time_s,median_speedup_vs_IP
+IP,100.0,100.0,100.0,6.962,1.0
+Greedy (CELF),99.772,99.13,101.218,0.001,1177.129
+Nesterov,99.682,99.194,101.075,0.323,3.93
+Frank-Wolfe,99.576,98.874,100.972,0.26,4.939
+PGD,98.239,89.307,99.688,0.256,5.121
+Continuous greedy,97.353,94.534,99.68,0.257,4.857
+Adam,96.588,92.274,97.99,0.241,5.548

@@ -65,10 +65,26 @@ pytest -q                              # quick tests
 | `notebooks/02_features_and_pairs.ipynb` | friend / non-friend pairs, shared profile features, train/test split | Person 1 |
 | `notebooks/03_part1_training_optimizers.ipynb` | 9 optimizers on 10 ego networks: loss curves, final loss, AUC, time, ranks, step-size sensitivity, SPSA gap vs feature count | Person 1 |
 | `notebooks/04_bridge_probabilities.ipynb` | p_uv per ego network per optimizer, how much they differ across optimizers, hand-off files | Person 1 |
-| 05 to 09 | cascades and SAA, IP and greedy, relaxation optimizers, SPSA policy search, key experiment | Person 2 / shared (not built yet) |
+| `notebooks/05_cascade_simulator.ipynb` | live-edge IC simulator (checked against explicit IC), learned p_uv summary, reach vs p, component sizes, SAA noise vs S | Person 2 |
+| `notebooks/06_ip_greedy_celf.ipynb` | SAA max-coverage IP (Gurobi) and LP bound, greedy, CELF, baselines on all 10 ego networks; combined graph at k = 10, 25, 50; SAA convergence; HiGHS vs Gurobi | Person 2 |
+| `notebooks/07_gradient_methods.ipynb` | multilinear relaxation: projected gradient, Nesterov, Adam, continuous greedy, Frank-Wolfe vs the IP; convergence curves and step-size sweeps; start point; why Adam struggles | Person 2 |
+| `notebooks/08_spsa.ipynb` | SPSA on the relaxation as the dimension d grows; SPSA gain grid; SPSA tuning a 5-weight seeding rule on 5 ego networks, tested on the other 5 | Person 2 |
+| `notebooks/09_key_experiment.ipynb` | draft: seeds chosen under each of the 9 optimizers' p_uv (IP, greedy, Nesterov); overlap with the L-BFGS seeds and regret under L-BFGS p; flat-p baseline | shared |
 
 The notebooks are committed with their outputs. To rerun them: `jupyter nbconvert --to notebook --execute --inplace notebooks/0X_*.ipynb`.
-The builder scripts `notebooks/make_0X_*.py` regenerate the notebook sources.
+The builder scripts `notebooks/make_0X_*.py` regenerate the Part 1 notebook sources. The Part 2 notebooks are generated from the percent-format scripts in `notebooks/py/` with `jupytext --to ipynb -o notebooks/05_cascade_simulator.ipynb notebooks/py/05_cascade_simulator.py`.
+
+## How to run Part 2
+
+Part 2 code is the `seeding/` package (settings in `seeding/config.py`). The Part 2 modules in `src/` are earlier sketches and are not used by notebooks 05 to 09.
+
+* **Probabilities.** `P_SOURCE = "lbfgs"` reads Part 1's bridge files in `data/processed/`; any optimizer name works, and `None` gives a flat `P_FLAT = 0.02` on every edge. The combined graph has no learned p and uses flat `P_FLAT_COMBINED = 0.01` as a scale test.
+* **Ego networks without the ego.** The ego is friends with everyone in its network, so Part 2 leaves it out (`INCLUDE_EGO = False`); otherwise seeding the ego reaches everyone.
+* **Scenarios.** Seeds are chosen on `S_TRAIN = 200` scenarios and scored on `S_TEST = 1000` fresh ones. Randomness derives from seed 42.
+* **Gurobi.** Needs the academic license (`grbgetkey`); `gurobipy` must match the license's major version (a Gurobi 13 license needs `pip install "gurobipy>=13,<14"`). Set `SOLVER = "highs"` to use HiGHS through `scipy.optimize.milp` instead. The IP stops at a 0.01% proven gap (`IP_MIP_GAP`).
+* **Run times** (MacBook, one at a time): 05 under 1 min; 06 about 33 min (combined-graph IPs at the 300 s limit and the SAA-convergence IPs at S = 800 dominate); 07 about 8 min; 08 about 2 min; 09 about 12 min.
+
+The IP uses one y variable per (scenario, live component), weighted by component size; a component holding a single candidate needs no y, and components with identical member sets share one. On ego 107 this shrinks the model from about 16 million nonzeros (one y per scenario and person) to about 0.1 million.
 
 ## How to run Part 1
 
@@ -89,13 +105,22 @@ Smaller check: `python scripts/run_part1.py --egos 0 3980 --iters 100 --seeds 1`
 
 Details and figures: `results/part1/` and notebooks 03 and 04.
 
+## Part 2 results in brief (seed 42, learned p from L-BFGS, k = 10, S = 200, 1,000 fresh scenarios)
+
+* **IP vs greedy (06):** every ego-network IP solves in 0.5 to 35 s. Greedy/CELF reaches 99.1 to 100% of the IP optimum in-sample, in about 1 ms. On fresh scenarios, greedy beats the IP's seeds on 8 of 10 networks (101.2% of the IP on average). This is SAA overfitting: the IP leaves the giant live component to luck, and the gap closes as S grows from 10 to 800. On the combined graph (flat p = 0.01), the IP hits the 300 s limit at k = 25 and 50 with a 0.7 to 1.3% gap. Greedy is within 1% of it.
+* **Relaxation (07):** Nesterov is within 0.8% of the IP on every network (mean 99.7%), as good as greedy. Frank-Wolfe averages 99.6%. Fixed-step PGD is step-size sensitive (89% on ego 1684). Adam on the raw gradient barely moves (9 to 42% of the IP); feeding it the gradient minus its mean gets it to 96 to 99%.
+* **SPSA (08):** on F, SPSA matches Nesterov for small candidate lists but gets only 44 to 76% of greedy over all people. Tuning a 6-number rule (5 feature weights plus a neighbour discount) with SPSA on 5 ego networks gives 97.7% of greedy on the 5 held-out networks, where top-k by any single feature gets 85 to 88% and random gets 91%.
+* **Key experiment (09):** the training optimizer changes the seeds. Only 5 to 8 of 10 seeds match the L-BFGS seeds, and SPSA-trained p matches least. It does not change the reach: regret under the L-BFGS p is within ±0.5%. Seeds from a flat p at the same mean lose 0.9 to 2.9%, so learning p matters more than which optimizer learns it.
+
 ## Repository layout
 
 ```
 data/raw/          SNAP files (git-ignored), data/processed/ bridge hand-off files
 docs/              project_plan.md (current merged plan), course guidelines, earlier pitch and guide
-notebooks/         01 to 04 (Part 1), executed
+notebooks/         01 to 04 (Part 1), 05 to 09 (Part 2 and key experiment), executed; py/ = Part 2 notebook sources
 results/part1/     Part 1 CSVs and figures
+results/part2/     Part 2 CSVs and figures/
+seeding/           Part 2 code: cascade, ip, greedy, relax, spsa, probs, data, evaluate, config
 scripts/           download_data.py, run_part1.py, run_bridge.py, nbtools.py
 src/               data, logreg (Part 1), bridge, experiments_part1, plots; Part 2 modules (cascades, exact_ip, greedy, relaxation, policy, baselines, evaluate)
 tests/             pytest tests for Part 1

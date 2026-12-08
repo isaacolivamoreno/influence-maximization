@@ -1,0 +1,13 @@
+network,start,method,pct_of_IP
+ego107,zero,PGD,93.79419367242511
+ego107,zero,Nesterov,99.8931874986549
+ego107,uniform,PGD,93.75146867189004
+ego107,uniform,Nesterov,99.81841874772515
+ego1684,zero,PGD,95.75446354769052
+ego1684,zero,Nesterov,99.64663580756495
+ego1684,uniform,PGD,95.51268804760936
+ego1684,uniform,Nesterov,99.93180691021635
+ego0,zero,PGD,99.64435527991746
+ego0,zero,Nesterov,99.79937990147175
+ego0,uniform,PGD,98.93306583984563
+ego0,uniform,Nesterov,99.16560277218119

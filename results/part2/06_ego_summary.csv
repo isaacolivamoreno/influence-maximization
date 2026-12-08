@@ -1,0 +1,8 @@
+method,pct_of_IP_in_sample,min_pct_of_IP,mean_time_s,mean_overlap_with_IP,pct_of_IP_out_of_sample,networks_where_beats_IP_oos
+IP,100.0,100.0,6.433,10.0,100.0,0
+CELF,99.772,99.13,0.001,6.0,101.22,8
+Greedy,99.772,99.13,0.001,6.0,101.22,8
+Degree discount,92.094,82.325,0.0,1.4,94.88,1
+Random,91.85,82.263,0.0,0.7,94.21,3
+PageRank,88.268,73.787,0.004,1.2,90.66,1
+Degree,85.74,66.678,0.0,1.0,88.3,0
