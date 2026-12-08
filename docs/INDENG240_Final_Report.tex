@@ -1,0 +1,432 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{mathptmx}
+\usepackage[no-math]{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\usepackage[letterpaper,top=.77in,bottom=.70in,left=.84in,right=.84in,headheight=14pt,headsep=.20in,footskip=.34in]{geometry}
+\usepackage{amsmath,booktabs,array,tabularx,xcolor,fancyhdr,tikz}
+\usetikzlibrary{arrows.meta}
+\definecolor{Charcoal}{HTML}{505050}
+\definecolor{Copper}{HTML}{B64C13}
+\definecolor{Cobalt}{HTML}{255BC2}
+\definecolor{Violet}{HTML}{7034B0}
+\definecolor{Berry}{HTML}{AD235F}
+\definecolor{CobaltTint}{HTML}{E8F0FF}
+\definecolor{VioletTint}{HTML}{F3E9FC}
+\definecolor{CopperTint}{HTML}{FFF0E1}
+\definecolor{Ink}{HTML}{222222}
+\definecolor{Muted}{HTML}{4D4D4D}
+\definecolor{Line}{HTML}{C8C8C8}
+\definecolor{PanelGray}{HTML}{F1F1F1}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=black,pageanchor=false]{hyperref}
+% Insert the Box or Google Drive share URL between these braces.
+\newcommand{\VideoURL}{}
+\newcommand{\NoVideoURL}{}
+\hypersetup{pdftitle={Who Should We Seed?},pdfsubject={INDENG 240 final report}}
+\color{Ink}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7pt}
+\setlength{\tabcolsep}{7pt}
+\renewcommand{\arraystretch}{1.20}
+\linespread{1.08}
+\raggedbottom
+\emergencystretch=1.5em
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\bfseries\color{black} INDENG 240 / OPTIMIZATION ANALYTICS}
+\fancyhead[R]{\small\color{Muted} UC BERKELEY \enspace|\enspace FALL 2026}
+\fancyfoot[L]{\small\color{black} Who Should We Seed?}
+\fancyfoot[R]{\small\bfseries\color{black} \thepage}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{Line}\leaders\hrule height .5pt\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+\newcommand{\pagetitle}[1]{\par{\color{black}\bfseries\fontsize{19}{23}\selectfont #1\par}\vspace{5pt}}
+\newcommand{\subhead}[1]{\vspace{3pt}\par{\color{black}\bfseries\fontsize{13}{16}\selectfont #1\par}\vspace{-3pt}}
+\newcommand{\captiontext}[1]{\par\noindent{\small\color{Muted}#1\par}}
+\newcommand{\smallrule}{\par\noindent\textcolor{Line}{\rule{\linewidth}{.5pt}}\par}
+\newcommand{\callout}[2]{%
+  \par\noindent\begingroup\setlength{\fboxsep}{10pt}%
+  \colorbox{PanelGray}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+  {\bfseries\color{black}#1}\par\vspace{2pt}#2}}%
+  \endgroup\par}
+\newcommand{\videoline}{\ifx\VideoURL\NoVideoURL
+  \textcolor{black}{\small\bfseries Presentation video}\enspace
+  {\small Add the share link before submission.}%
+  \else\href{\VideoURL}{\small\bfseries Watch the presentation video}\fi}
+\newcommand{\pct}{\%}
+\tikzset{diagram text/.style={font=\small,text=black}, figure label/.style={font=\footnotesize,text=black},
+         flow card/.style={rounded corners=2pt,line width=.85pt,inner sep=7pt,
+                           align=left,anchor=west,text width=3.60cm,minimum height=1.65cm},
+         diagram arrow/.style={-{Stealth[length=5pt]},draw=Charcoal,line width=.85pt}}
+% Vector bars adapted from Notebook 09. Left scale: 0--10. Right scale: 0--0.6 percent.
+\newcommand{\plotbar}[3]{\textcolor{#1}{\rule{#2}{7pt}}\hspace{3pt}{\scriptsize #3}}
+\newcommand{\plotrow}[6]{#1 & \plotbar{#2}{#3}{#4} & \plotbar{#2}{#5}{#6}\\[1pt]}
+
+\begin{document}
+\thispagestyle{empty}
+\noindent\videoline
+
+\vspace*{1.02in}
+{\large\bfseries INDENG 240 Final Project\par}
+\vspace{13pt}
+{\color{black}\bfseries\fontsize{37}{42}\selectfont Who Should We Seed?\par}
+\vspace{6pt}
+{\color{black}\fontsize{18}{22}\selectfont How training choices shape influence\\maximization on Facebook\par}
+\vspace{18pt}
+{\large UC Berkeley \enspace|\enspace Optimization Analytics \enspace|\enspace Fall 2026\par}
+
+\vspace{34pt}
+\subhead{Reading guide}
+\smallskip
+\begin{tabularx}{\linewidth}{@{}p{.38in}X r@{}}
+\toprule
+ & \textbf{Section} & \textbf{Page}\\
+\midrule
+1 & The question and the data & 1\\
+2 & Learning which pairs look like friends & 2\\
+3 & Choosing ten people & 3\\
+4 & Greedy nearly matched the solver & 4\\
+5 & Different names, similar reach & 5\\
+ & Appendix and references & 6\\
+\bottomrule
+\end{tabularx}
+\clearpage
+\setcounter{page}{1}
+\hypersetup{pageanchor=true}
+
+\pagetitle{1. The question and the data}
+
+Imagine you can tell only ten people about a campus event. You want the news to keep spreading through their friends. Which ten should hear it first? Popular people are tempting picks, but if they all know the same people, choosing someone from a different circle may spread the message farther. We call the first ten people the \emph{seeds} and the task of picking them \emph{influence maximization}.
+
+\callout{What we found}{Different groups of ten reached about the same number of people in our simulations. Redrawing the simulated spread changed more names than switching training optimizers. A fast greedy method also achieved 99.77\pct{} of the integer program's reach on the scenarios used to choose the seeds.}
+
+\subhead{How the project works}
+
+\begin{center}
+\begin{tikzpicture}[diagram text]
+\node[flow card,draw=Cobalt,fill=CobaltTint] at (0,0) {\textbf{Train a model}\\[2pt] Compare nine ways to fit the same friendship model.};
+\node[flow card,draw=Violet,fill=VioletTint] at (6.02,0) {\textbf{Set forwarding chances}\\[2pt] Convert model scores into a chance on each friendship.};
+\node[flow card,draw=Copper,fill=CopperTint] at (12.04,0) {\textbf{Pick ten seeds}\\[2pt] Simulate spread, choose a group, and score it on fresh simulations.};
+\draw[diagram arrow] (4.24,0)--(5.78,0);
+\draw[diagram arrow] (10.26,0)--(11.80,0);
+\end{tikzpicture}
+\end{center}
+
+\subhead{The data}
+
+We use the public SNAP ego-Facebook dataset [1]. The combined graph has 4,039 people and 88,234 friendships. An \emph{ego network} is a person's friend group and the friendships among those friends. There are ten ego networks, each with its own set of anonymized yes/no profile features, such as school or employer. We run the main experiments separately on those networks and use the combined graph for a separate scaling test.
+
+Within each ego network, we use all observed friend pairs and an equally large sample of non-friend pairs. We give each pair a vector showing which profile attributes both people share. All nine training methods use the same stratified 80/20 split of pairs in each network. The central person is excluded from training and from the main seeding graphs to avoid giving an all-connected person a structural advantage.
+
+
+\noindent\begin{minipage}[t]{.48\linewidth}\vspace{0pt}\centering
+\begin{tikzpicture}[figure label]
+\node[anchor=west,font=\small\bfseries] at (-.53,2.83) {People in each ego network};
+\foreach \y/\count in {0/0,1.05/500,2.10/{1,000}} {
+    \draw[Line,line width=.35pt] (-.16,\y)--(6.03,\y);
+    \node[anchor=east] at (-.18,\y) {\count};
+}
+\foreach \x/\ego/\people in {0/0/348,.63/107/1046,1.26/348/228,1.89/414/160,2.52/686/171,
+     3.15/698/67,3.78/1684/793,4.41/1912/756,5.04/3437/548,5.67/3980/60} {
+    \pgfmathsetmacro{\height}{\people*.0021}
+    \fill[Cobalt] (\x-.16,0) rectangle (\x+.16,\height);
+    \node[rotate=47,anchor=east] at (\x+.1,-.18) {\ego};
+}
+\node at (2.83,-.94) {Ego network ID};
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{.48\linewidth}\vspace{0pt}\centering
+\begin{tikzpicture}[figure label]
+\node[anchor=west,font=\small\bfseries] at (-.40,2.83) {Mean shared profile attributes};
+\foreach \y/\attributes in {0/0,1.03/2,2.06/4} {
+    \draw[Line,line width=.35pt] (-.16,\y)--(6.03,\y);
+    \node[anchor=east] at (-.18,\y) {\attributes};
+}
+\foreach \x/\ego/\friends/\nonfriends in {0/0/4.11/2.74,.63/107/4.30/2.84,1.26/348/4.34/3.11,
+     1.89/414/4.22/2.88,2.52/686/2.03/1.68,3.15/698/2.17/1.42,3.78/1684/3.18/2.54,
+     4.41/1912/4.02/2.89,5.04/3437/2.78/2.30,5.67/3980/3.10/2.43} {
+    \pgfmathsetmacro{\friendheight}{\friends*.515}
+    \pgfmathsetmacro{\nonfriendheight}{\nonfriends*.515}
+    \draw[Line,line width=.65pt] (\x,\nonfriendheight)--(\x,\friendheight);
+    \fill[Violet] (\x,\friendheight) circle[radius=2.15pt];
+    \fill[Copper] (\x-.072,\nonfriendheight-.072) rectangle ++(.144,.144);
+    \node[rotate=47,anchor=east] at (\x+.1,-.18) {\ego};
+}
+\fill[Violet] (.15,-.95) circle[radius=2.15pt];
+\node[anchor=west] at (.23,-.95) {Friends};
+\fill[Copper] (2.57,-1.022) rectangle ++(.144,.144);
+\node[anchor=west] at (2.74,-.95) {Sampled non-friends};
+\end{tikzpicture}
+\end{minipage}
+\captiontext{Figure 1. Network sizes include the central user. The right panel shows that friend pairs share more profile attributes on average in every network. From Notebooks 01 and 02.}
+
+\subhead{What we compare}
+
+First, we ask which training method fits best under the same iteration budget. Then we ask which seeding methods reach the most people for the time they take. Finally, we hold the seeding method fixed and test whether a change in the training method or in the sampled scenarios changes the ten names and their reach.
+
+\newpage
+\pagetitle{2. Learning which pairs look like friends}
+
+\subhead{One model, nine ways to train it}
+
+Logistic regression gives each shared attribute a weight and turns the weighted sum into a score between zero and one. Training means choosing weights that reduce the \emph{loss}, a number that penalizes poor predictions. Think of the loss as the height of a landscape. Its \emph{gradient} tells us which direction goes uphill, so a basic optimizer steps in the opposite direction. An optimizer is simply the rule for taking those steps.
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.95in}X@{}}
+\toprule
+\textbf{\color{black}Methods} & \textbf{\color{black}How they take a step}\\
+\midrule
+GD, SGD, momentum, Nesterov & GD uses all training pairs. SGD uses 256 pairs at a time. Momentum and Nesterov use the direction of recent steps.\\
+AdaGrad, RMSProp, Adam & These adapt the step size for each weight. Adam also tracks a running average of past gradients.\\
+L-BFGS and SPSA & L-BFGS uses recent gradients to estimate how the slope changes. SPSA [4] compares loss after two opposite random nudges.\\
+\bottomrule
+\end{tabularx}
+
+We ran 990 fits across ten networks with up to 300 iterations, three runs per setting, and four candidate step sizes from 0.001 to 1. L-BFGS chose its own step by line search. We picked the step size for each method and network using mean training loss. The training experiment uses base seed 42. We report held-out \emph{AUC}, the chance that a random friend pair scores higher than a random non-friend pair, counting a tie as half a win.
+
+\noindent
+\begin{minipage}[t]{.475\linewidth}\vspace{0pt}
+{\bfseries Training results across ten networks\par}
+\vspace{7pt}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xrr@{}}
+\toprule
+\textbf{\color{black}Method} & \textbf{\color{black}AUC} & \textbf{\color{black}Time}\\
+\midrule
+L-BFGS & 0.714 & 6.70 s\\
+AdaGrad, RMSProp, Adam & 0.712 each & 0.26--0.29 s each\\
+SPSA & 0.665 & 3.20 s\\
+\bottomrule
+\end{tabularx}
+\captiontext{Table 1. AUC is averaged across networks. Time sums the mean fit times at each method's chosen setting.}
+\end{minipage}\hfill
+\begin{minipage}[t]{.495\linewidth}\vspace{0pt}\centering
+\begin{tikzpicture}[figure label]
+\node[anchor=west,font=\small\bfseries] at (-.60,3.18) {Training loss gap on ego 107};
+\foreach \y/\exponent in {.355/7,1.065/5,1.775/3,2.485/1}{
+  \draw[Line,line width=.35pt] (0,\y)--(6.30,\y);
+  \node[anchor=east] at (-.07,\y) {$10^{-\exponent}$};
+}
+\draw[Charcoal,line width=.55pt] (0,2.68)--(0,0)--(6.30,0);
+\foreach \x/\ticks in {0/0,2.10/100,4.20/200,6.30/300}{
+  \draw[Charcoal] (\x,0)--++(0,-.08);
+  \node[anchor=north] at (\x,-.07) {\ticks};
+}
+\node at (3.15,-.64) {Iterations};
+% Median over three runs at the selected step sizes.
+\draw[Cobalt,solid,line width=1.4pt] plot coordinates {(0.000,2.541) (0.210,1.754) (0.420,1.192) (0.630,0.525) (0.777,0.159)};
+\draw[Violet,densely dashed,line width=1.4pt] plot coordinates {(0.000,2.541) (0.210,2.515) (0.420,2.492) (0.630,2.469) (0.840,2.447) (1.050,2.425) (1.260,2.405) (1.470,2.383) (1.680,2.363) (1.890,2.345) (2.100,2.324) (2.310,2.303) (2.520,2.288) (2.730,2.264) (2.940,2.246) (3.150,2.227) (3.360,2.206) (3.570,2.190) (3.780,2.165) (3.990,2.146) (4.200,2.125) (4.410,2.110) (4.620,2.094) (4.830,2.074) (5.040,2.055) (5.250,2.046) (5.460,2.030) (5.670,2.003) (5.880,1.980) (6.090,1.981) (6.300,1.947)};
+\draw[Copper,densely dotted,line width=1.4pt] plot coordinates {(0.000,2.541) (0.210,2.529) (0.420,2.525) (0.630,2.518) (0.840,2.511) (1.050,2.508) (1.260,2.506) (1.470,2.501) (1.680,2.497) (1.890,2.493) (2.100,2.489) (2.310,2.488) (2.520,2.486) (2.730,2.482) (2.940,2.480) (3.150,2.477) (3.360,2.474) (3.570,2.473) (3.780,2.472) (3.990,2.469) (4.200,2.466) (4.410,2.462) (4.620,2.460) (4.830,2.458) (5.040,2.456) (5.250,2.453) (5.460,2.451) (5.670,2.450) (5.880,2.449) (6.090,2.447) (6.300,2.446)};
+\draw[Cobalt,line width=1.4pt] (0,-1.12)--(.41,-1.12);
+\node[anchor=west] at (.44,-1.12) {L-BFGS};
+\draw[Violet,densely dashed,line width=1.4pt] (2.33,-1.12)--(2.74,-1.12);
+\node[anchor=west] at (2.77,-1.12) {Adam};
+\draw[Copper,densely dotted,line width=1.4pt] (4.48,-1.12)--(4.89,-1.12);
+\node[anchor=west] at (4.92,-1.12) {SPSA};
+\end{tikzpicture}
+\raggedright
+\captiontext{Figure 2. Lower is closer to the reference loss. Each tick down is a 100-fold decrease. L-BFGS stopped after 37 iterations. From Notebook 03.}
+\end{minipage}
+
+L-BFGS reached the lowest training loss on nine networks. The adaptive methods nearly matched its test AUC while taking roughly one twenty-fifth of the time. SPSA ranked last on both loss and AUC at this budget. A longer, retuned trial on ego 107 raised SPSA test AUC from 0.754 to 0.805. The AUC deficit showed little relationship to feature count across the ten networks.
+
+\subhead{The bridge to message spread}
+
+For an existing friendship between \(u\) and \(v\), we use \(p_{uv}=0.1\,\sigma(w^\top\phi_{uv})\), where \(\phi_{uv}\) contains their shared features and an intercept, \(w\) contains the fitted weights, and \(\sigma\) is the logistic function. The scale of 0.1 is a simulation assumption. Under L-BFGS, the mean forwarding chance ranged from 5.3\pct{} to 6.3\pct{} across networks. Most gradient-based fits ranked the edges similarly, while SPSA produced a more distinct ranking.
+
+\newpage
+\pagetitle{3. Choosing ten people}
+
+\subhead{What counts as reaching someone?}
+
+In one simulated spread, we mark each friendship as \emph{open} with probability \(p_{uv}\), independently across friendships. The open links divide the network into connected groups, called \emph{components}. A message reaches every member of a component if at least one seed belongs to it. Two seeds in the same component still reach that component only once.
+
+\begin{center}
+\begin{tikzpicture}[diagram text,
+    person/.style={circle,draw=Charcoal,fill=white,minimum size=10pt,inner sep=0pt},
+    reached/.style={person,draw=Cobalt,fill=Cobalt},
+    seed/.style={person,draw=Copper,fill=Copper,minimum size=11pt}]
+% Solid links carry the message in this draw.
+\draw[Cobalt,line width=1.1pt] (0,0)--(1.4,.45)--(2.8,0)--(1.4,-.45)--(0,0);
+\draw[Charcoal,line width=.75pt] (5.0,0)--(6.4,.45)--(7.8,0);
+\draw[Charcoal,densely dashed,line width=.75pt] (2.8,0)--(5.0,0);
+\node[seed] at (0,0) {};
+\foreach \x/\y in {1.4/.45,2.8/0,1.4/-.45}{\node[reached] at (\x,\y) {};}
+\foreach \x/\y in {5/0,6.4/.45,7.8/0}{\node[person] at (\x,\y) {};}
+\node[anchor=north,figure label] at (1.4,-.64) {Reached component};
+\node[anchor=north,figure label] at (6.4,-.64) {Unreached component};
+\node[anchor=south,figure label] at (3.9,.19) {Closed link};
+\node[anchor=west,figure label,text=Cobalt] at (8.55,.29) {Blue circle = reached};
+\node[anchor=west,figure label,text=Copper] at (8.55,-.13) {Orange circle = seed};
+\end{tikzpicture}
+\end{center}
+\captiontext{Figure 3. A live-edge draw. The seed reaches its entire connected component through solid links. The dashed friendship is closed in this draw.}
+
+
+We draw 200 scenarios to choose seeds and use 1,000 fresh scenarios to evaluate them. Replacing an expectation with an average over simulated scenarios is called \emph{sample average approximation} (SAA). The model follows a live-edge approach to influence maximization [2], with one open or closed draw per undirected friendship.
+
+\subhead{The integer program}
+
+Let \(V\) be the people in the network, \(\mathcal C_s\) the connected groups in scenario \(s\), and \(|C|\) the number of people in group \(C\). Set \(x_u=1\) if person \(u\) is a seed, and let \(y_{sC}\) indicate whether the message reaches group \(C\) in scenario \(s\). Gurobi solves the model below.
+\[
+\begin{aligned}
+\max_{x,y}\qquad & \frac{1}{S}\sum_{s=1}^{S}\sum_{C\in\mathcal C_s}|C|\,y_{sC} \\
+\text{subject to}\qquad &
+ \sum_{u\in V}x_u=10,\qquad x_u\in\{0,1\} \quad (u\in V),\\
+&0\le y_{sC}\le 1,\qquad y_{sC}\le \sum_{u\in C}x_u
+  \quad (s=1,\ldots,S,\ C\in\mathcal C_s).
+\end{aligned}
+\]
+The objective counts the average number of people reached. The first constraint gives us exactly ten invitations. The second lets a group contribute only if it contains at least one seed. Since each group has a positive size, the objective sets \(y_{sC}\) to one whenever it can. This allows the solver to keep only the seed choices binary.
+
+\subhead{Two alternatives to the integer program}
+
+\textbf{Greedy.} Start with an empty list. Add the person who brings in the most \emph{new} people on average, then repeat until the list has ten names. CELF is a faster implementation of the same greedy rule. It saves past gains and recomputes them only when they might affect the next choice [3].
+
+\textbf{Gradient methods.} Temporarily let the seed decision \(q_u\) be any number from 0 to 1, with \(\sum_u q_u=10\). If people are selected independently with those probabilities, the chance of reaching group \(C\) is \(1-\prod_{u\in C}(1-q_u)\). The resulting average reach has a gradient we can compute. We try several ways to move uphill, including Nesterov and Frank--Wolfe, then take the ten largest \(q_u\) to get a valid list. The appendix gives the objective and a compact code excerpt.
+
+\newpage
+\pagetitle{4. Greedy nearly matched the solver}
+
+Across all ten networks, CELF averaged 99.77\pct{} of the integer program's reach on the scenarios used for selection. It was within 0.87\pct{} of the integer program on every network. CELF also scored higher on eight of the ten networks when both lists were evaluated on fresh scenarios. The integer program optimizes the particular selection sample, so its ranking can change on another batch of cascades.
+
+\noindent\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+\textbf{\color{black}Method} & \textbf{\color{black}Selection reach vs.\ IP} & \textbf{\color{black}Fresh reach vs.\ IP}\\
+\midrule
+Integer program (IP) & 100.00\pct{} & 100.00\pct{}\\
+CELF & 99.77\pct{} & 101.22\pct{}\\
+Nesterov & 99.68\pct{} & 101.08\pct{}\\
+Frank--Wolfe & 99.58\pct{} & 100.97\pct{}\\
+Degree discount & 92.09\pct{} & 94.88\pct{}\\
+Highest degree & 85.74\pct{} & 88.30\pct{}\\
+\bottomrule
+\end{tabularx}
+\captiontext{Table 2. Mean across the ten network-level ratios. Each column uses the corresponding IP reach as its denominator. A fresh ratio above 100\pct{} means the method's chosen group reached more people than the IP's group in that evaluation sample. From Notebooks 06 and 07.}
+
+\begin{center}
+\begin{tikzpicture}[figure label]
+\foreach \x/\ticks in {0/80,2/85,4/90,6/95,8/100}{
+  \draw[Line,line width=.4pt] (\x,.37)--(\x,1.84);
+  \node[anchor=north] at (\x,.31) {\ticks\%};
+}
+\draw[Charcoal,densely dashed,line width=.6pt] (8,.37)--(8,1.84);
+\foreach \y/\label in {1.62/IP,1.17/CELF,.72/Highest degree}
+  \node[anchor=east] at (-.15,\y) {\label};
+\draw[Line,line width=.7pt] (8.0000,1.68)--(8.0000,1.56);
+\fill[Cobalt] (8.0000,1.68) circle[radius=2.45pt];
+\fill[Berry] (8.0000,1.56) ++(-.085,-.085) rectangle ++(.17,.17);
+\draw[Line,line width=.7pt] (7.9088,1.23)--(8.4880,1.11);
+\fill[Cobalt] (7.9088,1.23) circle[radius=2.45pt];
+\fill[Berry] (8.4880,1.11) ++(-.085,-.085) rectangle ++(.17,.17);
+\draw[Line,line width=.7pt] (2.2960,0.78)--(3.3200,0.66);
+\fill[Cobalt] (2.2960,0.78) circle[radius=2.45pt];
+\fill[Berry] (3.3200,0.66) ++(-.085,-.085) rectangle ++(.17,.17);
+\fill[Cobalt] (1.1,2.16) circle[radius=2.45pt];
+\node[anchor=west] at (1.23,2.16) {Selection scenarios};
+\fill[Berry] (5.6,2.125) rectangle ++(.17,.17);
+\node[anchor=west] at (5.82,2.22) {Fresh scenarios};
+\end{tikzpicture}
+\end{center}
+\captiontext{Figure 4. Average reach relative to the integer program. The dashed line marks 100\%. The rounded values for each method appear in Table 2.}
+
+Across the ten networks, CELF averaged about a millisecond and the integer program about 6.4 seconds. These times are specific to the experiment. On the combined graph with flat \(p=0.01\), CELF achieved at least 99.15\pct{} of the best IP solutions found at budgets of 10, 25 and 50. The two larger IP runs stopped at the five-minute limit with remaining gaps of 0.71\pct{} and 1.33\pct{}.
+
+\subhead{When did gradient and gradient-free methods help?}
+
+Nesterov and Frank--Wolfe made good choices after rounding. Nesterov stayed within 0.81\pct{} of the IP on every selection sample. CELF was faster on these graphs, while the continuous approach shows that working with fractions and rounding can also produce strong discrete choices.
+
+SPSA was much more sensitive to the setup. On the full candidate lists in the dimension study, it averaged about 45--76\pct{} of the corresponding greedy reach, depending on the graph. It did better on some smaller candidate lists, although the larger lists also introduced different users. In a separate experiment, SPSA tuned only six numbers in a rule that scores each user and discourages picking neighbors of people already selected. Trained on five ego networks, the rule averaged \textbf{97.68\pct{}} of greedy's reach on the other five networks.
+
+\newpage
+\pagetitle{5. Different names, similar reach}
+
+To separate changes in the training method from changes in the simulation draw, we reran CELF on five batches of 200 selection scenarios per network. When comparing trained models we held the scenario draws fixed, using the same random number for each friendship in a batch. We also redrew the scenarios while keeping the L-BFGS model fixed. Every group was scored on the same 1,000 fresh L-BFGS cascades for its network.
+
+\smallrule
+\noindent\begin{tabular}{@{}p{1.40in}p{2.22in}p{2.70in}@{}}
+{\small\bfseries\color{black} What changed} &
+{\small\bfseries\color{black} Seeds shared out of 10} &
+{\small\bfseries\color{black} Absolute reach difference}\\[4pt]
+\plotrow{\textbf{Scenario draw}}{Berry}{.64in}{3.57}{1.22in}{0.37\pct{}}
+\plotrow{GD}{Cobalt}{1.24in}{6.90}{.60in}{0.18\pct{}}
+\plotrow{SGD}{Cobalt}{1.11in}{6.14}{.64in}{0.19\pct{}}
+\plotrow{Momentum}{Cobalt}{1.21in}{6.70}{.72in}{0.22\pct{}}
+\plotrow{Nesterov}{Cobalt}{1.20in}{6.64}{.58in}{0.17\pct{}}
+\plotrow{AdaGrad}{Violet}{1.37in}{7.60}{.66in}{0.20\pct{}}
+\plotrow{RMSProp}{Violet}{1.34in}{7.44}{.73in}{0.22\pct{}}
+\plotrow{Adam}{Violet}{1.34in}{7.44}{.62in}{0.19\pct{}}
+\plotrow{SPSA}{Copper}{.89in}{4.92}{.99in}{0.30\pct{}}
+\plotrow{Flat chance}{Charcoal}{.76in}{4.22}{1.56in}{0.47\pct{}}
+\end{tabular}
+\smallrule
+\captiontext{Figure 5. Five-run CELF comparison across ten ego networks. Shorter bars in the left column mean more names changed. The right column gives absolute differences in the two groups' average reach, relative to their midpoint. Blue groups the basic gradient methods, violet the adaptive methods, and orange marks SPSA. All probability models are compared with L-BFGS. From Notebook 09.}
+
+With L-BFGS fixed, the groups shared 3.57 names on average. Switching to a different trained model left 4.92--7.60 names in common. Even in the comparison where about six names changed, the groups' reach differed by just 0.37\pct{} on average. The largest individual reach difference between trained models was 1.41\pct{}. The flat model used the same mean forwarding chance on every edge and reached 0.33\pct{} fewer people on average under L-BFGS evaluation.
+
+\subhead{What the answer depends on}
+
+The data records friendships and profile attributes. We assumed how messages would be forwarded, including the 0.1 scale and independent edge draws, and evaluated reach under the L-BFGS model. The ten ego networks can share users, and test pairs can share people with training pairs. The comparisons describe these networks and this model. Observed sharing data would let us test whether the same patterns appear in actual cascades.
+
+\textbf{Conclusion.} If the goal is strong simulated reach, CELF is a practical first choice for this setup. If the specific names matter, report how often they are selected across scenario draws. A single list of ten can look definitive even when several alternatives perform almost identically.
+
+\newpage
+\begingroup
+\small
+\setlength{\parskip}{4pt}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\abovedisplayshortskip}{4pt}
+\setlength{\belowdisplayshortskip}{5pt}
+\renewcommand{\arraystretch}{1.12}
+\pagetitle{Appendix. Reproducing the comparison}
+
+\subhead{Training and the continuous objective}
+
+With friendship label \(a_i\), pair features \(\phi_i\) and \(t_i=w^\top\phi_i\), the following regularized logistic loss is minimized.
+\[
+  L(w)=\frac{1}{n}\sum_{i=1}^{n}
+  \left[\log(1+\exp(t_i))-a_i t_i\right]+\frac{10^{-3}}{2}\,\lVert w\rVert_2^2.
+\]
+The reported training loss gap uses a tightly converged L-BFGS fit as its reference. For continuous seeding, the following objective is maximized before rounding.
+\[
+ F(q)=\frac{1}{S}\sum_{s=1}^{S}\sum_{C\in\mathcal C_s}
+   |C|\!\left[1-\prod_{u\in C}(1-q_u)\right],
+ \qquad 0\le q_u\le1,\quad \sum_{u\in V}q_u=10.
+\]
+The component formulation compresses the integer program further by combining identical component constraints, and by attaching the value of single-candidate components directly to that candidate's variable.
+
+\subhead{Code excerpt}
+
+The function below counts reached people in each scenario. \texttt{cid[s, u]} gives person \texttt{u}'s component ID in scenario \texttt{s}. Calling \texttt{unique} makes two seeds in the same component count that group once. In the repeated experiment we subtract the two groups' scores scenario by scenario before measuring uncertainty.
+
+{\small\begin{verbatim}
+import numpy as np
+
+def reach_per_scenario(cid, component_size, seeds):
+    return np.array([
+        component_size[np.unique(scenario[seeds])].sum()
+        for scenario in cid
+    ])
+\end{verbatim}}
+
+\subhead{Reproduction settings and files}
+
+\begin{tabularx}{\linewidth}{@{}p{1.58in}X@{}}
+\toprule
+\textbf{\color{black}Stage} & \textbf{\color{black}Project files}\\
+\midrule
+Data and training & Notebooks 01--04. \texttt{src/logreg.py}, \texttt{src/bridge.py} and \texttt{scripts/run\_part1.py}.\\
+Seeding & Notebooks 05--08. \texttt{seeding/cascade.py}, \texttt{ip.py}, \texttt{greedy.py}, \texttt{relax.py} and \texttt{spsa.py}.\\
+Stability & Notebook 09, Section 4. \texttt{09\_celf\_stability\_summary.csv} in \texttt{results/part2}.\\
+\bottomrule
+\end{tabularx}
+\captiontext{Base random seed 42. Main seed budget \(k=10\). The seeding methods in the main comparison use 200 selection and 1,000 fresh evaluation scenarios per network. The stability experiment repeats selection five times per network. The source is available in \href{https://github.com/isaacolivamoreno/influence-maximization}{the project repository}.}
+
+\subhead{References}
+
+{\small
+[1] J. McAuley and J. Leskovec, \emph{Learning to Discover Social Circles in Ego Networks}, NeurIPS, 2012. \href{https://snap.stanford.edu/data/ego-Facebook.html}{SNAP ego-Facebook dataset}.\par
+[2] D. Kempe, J. Kleinberg, and E. Tardos, \emph{Maximizing the Spread of Influence through a Social Network}, KDD, 2003. \href{https://doi.org/10.1145/956750.956769}{Paper}.\par
+[3] J. Leskovec et al., \emph{Cost-effective Outbreak Detection in Networks}, KDD, 2007. \href{https://www.cs.cmu.edu/~guestrin/Publications/KDD2007/kdd2007.pdf}{Paper}.\par
+[4] J. C. Spall, \emph{Multivariate Stochastic Approximation Using a Simultaneous Perturbation Gradient Approximation}, IEEE Transactions on Automatic Control, 1992. \href{https://doi.org/10.1109/9.119632}{Paper}.\par
+}
+\endgroup
+\end{document}
