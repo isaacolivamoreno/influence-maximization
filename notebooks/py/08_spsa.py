@@ -4,7 +4,7 @@
 # SPSA estimates a gradient from two function values per step, whatever the dimension $d$. Its estimate's noise grows with $d$, so we expect it to fail when it has to choose among all people and to work when there are only a few numbers to tune.
 #
 # 1. **SPSA on the relaxation $F(q)$** over candidate lists of growing size $d$ (top-$d$ by degree), against Nesterov on the same candidates. The pilot found that SPSA over all people barely moves, and this checks that.
-# 2. **SPSA over a 6-number seeding rule.** Five weights $w$ on z-scored degree, PageRank, core number, degree discount and clustering give $\text{score}_u=w^\top z_u$. Seeds are picked one at a time by highest score, and after each pick the new seed's friends lose $\lambda$ from their score. This neighbour discount spreads the seeds out. SPSA tunes $\theta=(w,\lambda)$ on 5 ego networks using only simulated reach. The rule is then tested on the other 5 against single-feature rules and against greedy run directly on each test network. This is the "we only have a simulator" setting.
+# 2. **SPSA over a 6-number seeding rule.** Five weights $w$ on z-scored degree, PageRank, core number, penalized degree (own degree minus $p$ times the friends' total degree; not the Chen et al. degree-discount heuristic of notebook 06) and clustering give $\text{score}_u=w^\top z_u$. Seeds are picked one at a time by highest score, and after each pick the new seed's friends lose $\lambda$ from their score. This neighbour discount spreads the seeds out. SPSA tunes $\theta=(w,\lambda)$ on 5 ego networks using only simulated reach. The rule is then tested on the other 5 against single-feature rules and against greedy run directly on each test network. This is the "we only have a simulator" setting.
 
 # %%
 import sys, time
@@ -157,4 +157,5 @@ tab.sort_values("mean", ascending=False).round(1)
 # %% [markdown]
 # ## 4. Takeaways to check against the numbers above
 # * On the relaxation, SPSA keeps up with Nesterov when $d$ is small but falls far behind over all people. On the ego networks, the top-degree candidates all sit in one giant live component, so small candidate lists are easy for every method.
-# * Under the learned p, any rule that only ranks people piles its seeds into the same dense cluster, and it tops out around the level of a random seed set. The neighbour discount $\lambda$ is what SPSA's sixth number adds. Compare the learned rule with and without it, and against greedy, which needs each network's scenarios.
+# * "penalized_degree only" scores far below random. That is expected: with $p\approx0.06$ the penalty outweighs the degree on these dense networks, so the feature ranks hubs last. It is useful to SPSA as one ingredient of the score, not as a rule on its own. Notebook 06's degree-discount baseline is a different (seed-dependent) heuristic.
+* Under the learned p, any rule that only ranks people piles its seeds into the same dense cluster, and it tops out around the level of a random seed set. The neighbour discount $\lambda$ is what SPSA's sixth number adds. Compare the learned rule with and without it, and against greedy, which needs each network's scenarios.
