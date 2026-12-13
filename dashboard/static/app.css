@@ -155,3 +155,11 @@ body.busy .kpis, body.busy .grid2, body.busy .card .map-wrap { opacity: .6; tran
   #map { height: 340px; }
   .kpi-n { font-size: 1.5rem; }
 }
+
+.solve-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--yellow-pale); border: 1px solid var(--yellow); border-left: 4px solid var(--bar); border-radius: 3px; color: var(--text); font-size: .88rem; box-shadow: 0 1px 1px rgba(0,0,0,.04); }
+.solve-banner.hidden { display: none; }
+.solve-banner.err { background: #fdf2f2; border-color: var(--red); border-left-color: var(--red); color: var(--red-ink); }
+.solve-banner.err .spin { display: none; }
+.solve-time { margin-left: auto; color: var(--muted); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spin { width: 15px; height: 15px; border: 2.5px solid var(--line-blue); border-top-color: var(--bar); border-radius: 50%; flex: none; animation: kspin .75s linear infinite; }
+@keyframes kspin { to { transform: rotate(360deg); } }

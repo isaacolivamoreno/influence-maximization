@@ -76,6 +76,11 @@
   </aside>
 
   <section class="main">
+    <div id="solve-banner" class="solve-banner" role="status" aria-live="polite">
+      <span class="spin" aria-hidden="true"></span>
+      <span id="solve-banner-msg"><strong>Solving ILP...</strong> Running the integer linear program on this network (usually a few seconds).</span>
+      <span id="solve-banner-time" class="solve-time"></span>
+    </div>
     <div class="kpis">
       <div class="kpi"><span class="kpi-l">Best fresh reach</span><span class="kpi-n" id="k-reach">-</span><span class="kpi-s" id="k-reach-s">people on average</span></div>
       <div class="kpi"><span class="kpi-l">Budget used</span><span class="kpi-n" id="k-spend">-</span><span class="kpi-s" id="k-spend-s">&nbsp;</span></div>

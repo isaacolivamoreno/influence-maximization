@@ -15,7 +15,7 @@
   const fmt = (v, d = 1) => Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
   const usd = (v) => "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 });
 
-  const state = { nets: [], layout: null, result: null, method: "ip", hover: -1, req: 0 };
+  const state = { nets: [], layout: null, result: null, method: "ip", hover: -1, req: 0, timer: null };
 
   // ---------- controls ----------
   const pair = (rangeId, numId, min, max) => {
@@ -57,6 +57,23 @@
   }
 
   function setStatus(msg, err) { const s = $("status"); s.textContent = msg; s.classList.toggle("err", !!err); }
+  function showBanner(msg, err, t0) {
+    const b = $("solve-banner"), m = $("solve-banner-msg"), tm = $("solve-banner-time");
+    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    b.classList.remove("hidden");
+    b.classList.toggle("err", !!err);
+    m.innerHTML = msg;
+    if (t0 != null && !err) {
+      tm.textContent = "0.0 s";
+      state.timer = setInterval(() => { tm.textContent = fmt((performance.now() - t0) / 1000, 1) + " s"; }, 100);
+    } else {
+      tm.textContent = "";
+    }
+  }
+  function hideBanner() {
+    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    $("solve-banner").classList.add("hidden");
+  }
 
   function showNetFacts() {
     const e = Number($("ego").value);
@@ -89,8 +106,9 @@
     };
     const id = ++state.req;
     $("run").disabled = true; document.body.classList.add("busy");
-    setStatus("Solving ego " + ego + " (the IP can take up to 15 seconds)...");
     const t0 = performance.now();
+    setStatus("Solving ILP on ego " + ego + "...");
+    showBanner("<strong>Solving ILP...</strong> Running the integer linear program on ego " + ego + " (usually a few seconds).", false, t0);
     try {
       if (!state.layout || state.layout.ego !== ego) {
         const lay = await api("/api/network/" + ego);
@@ -101,9 +119,13 @@
       if (id !== state.req) return;
       state.result = res;
       render();
+      hideBanner();
       setStatus("Solved in " + fmt((performance.now() - t0) / 1000, 1) + " s.");
     } catch (err) {
-      if (id === state.req) setStatus(err.message, true);
+      if (id === state.req) {
+        setStatus(err.message, true);
+        showBanner("<strong>Solve failed:</strong> " + err.message, true, null);
+      }
     } finally {
       if (id === state.req) { $("run").disabled = false; document.body.classList.remove("busy"); }
     }
