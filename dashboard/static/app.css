@@ -157,9 +157,16 @@ body.busy .kpis, body.busy .grid2, body.busy .card .map-wrap { opacity: .6; tran
 }
 
 .solve-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--yellow-pale); border: 1px solid var(--yellow); border-left: 4px solid var(--bar); border-radius: 3px; color: var(--text); font-size: .88rem; box-shadow: 0 1px 1px rgba(0,0,0,.04); }
-.solve-banner.hidden { display: none; }
+.solve-banner.hidden { display: none !important; }
 .solve-banner.err { background: #fdf2f2; border-color: var(--red); border-left-color: var(--red); color: var(--red-ink); }
-.solve-banner.err .spin { display: none; }
+.solve-banner.err .fb-bars { display: none; }
 .solve-time { margin-left: auto; color: var(--muted); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.spin { width: 15px; height: 15px; border: 2.5px solid var(--line-blue); border-top-color: var(--bar); border-radius: 50%; flex: none; animation: kspin .75s linear infinite; }
-@keyframes kspin { to { transform: rotate(360deg); } }
+.dots { display: inline-block; width: 1.2em; text-align: left; }
+.fb-bars { display: inline-flex; align-items: center; gap: 3px; height: 14px; flex: none; }
+.fb-bars i { display: block; width: 4px; height: 10px; background: #98a9ca; border: 1px solid #6d84b4; border-radius: 1px; animation: fbbar 1s ease-in-out infinite; }
+.fb-bars i:nth-child(2) { animation-delay: .18s; }
+.fb-bars i:nth-child(3) { animation-delay: .36s; }
+@keyframes fbbar {
+  0%, 100% { height: 8px; background: #d8dfea; border-color: #98a9ca; }
+  35% { height: 14px; background: #3b5998; border-color: #29487d; }
+}

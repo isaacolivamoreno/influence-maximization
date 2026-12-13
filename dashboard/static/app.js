@@ -15,7 +15,7 @@
   const fmt = (v, d = 1) => Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
   const usd = (v) => "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 });
 
-  const state = { nets: [], layout: null, result: null, method: "ip", hover: -1, req: 0, timer: null };
+  const state = { nets: [], layout: null, result: null, method: "ip", hover: -1, req: 0, timer: null, dotTimer: null };
 
   // ---------- controls ----------
   const pair = (rangeId, numId, min, max) => {
@@ -57,13 +57,26 @@
   }
 
   function setStatus(msg, err) { const s = $("status"); s.textContent = msg; s.classList.toggle("err", !!err); }
+  function stopBannerTimers() {
+    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    if (state.dotTimer) { clearInterval(state.dotTimer); state.dotTimer = null; }
+  }
   function showBanner(msg, err, t0) {
     const b = $("solve-banner"), m = $("solve-banner-msg"), tm = $("solve-banner-time");
-    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    stopBannerTimers();
     b.classList.remove("hidden");
     b.classList.toggle("err", !!err);
     m.innerHTML = msg;
     if (t0 != null && !err) {
+      let step = 1;
+      const dots = $("solve-dots");
+      if (dots) {
+        dots.textContent = ".";
+        state.dotTimer = setInterval(() => {
+          step = (step % 3) + 1;
+          dots.textContent = ".".repeat(step);
+        }, 420);
+      }
       tm.textContent = "0.0 s";
       state.timer = setInterval(() => { tm.textContent = fmt((performance.now() - t0) / 1000, 1) + " s"; }, 100);
     } else {
@@ -71,7 +84,7 @@
     }
   }
   function hideBanner() {
-    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    stopBannerTimers();
     $("solve-banner").classList.add("hidden");
   }
 
@@ -108,7 +121,7 @@
     $("run").disabled = true; document.body.classList.add("busy");
     const t0 = performance.now();
     setStatus("Solving ILP on ego " + ego + "...");
-    showBanner("<strong>Solving ILP...</strong> Running the integer linear program on ego " + ego + " (usually a few seconds).", false, t0);
+    showBanner("<strong>Solving ILP<span class=\"dots\" id=\"solve-dots\">.</span></strong> Running the integer linear program on ego " + ego + " (usually a few seconds).", false, t0);
     try {
       if (!state.layout || state.layout.ego !== ego) {
         const lay = await api("/api/network/" + ego);
