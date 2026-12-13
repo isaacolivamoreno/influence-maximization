@@ -14,7 +14,7 @@ The project has two parts joined by a bridge:
    - an exact integer program (Gurobi, with HiGHS as a backup) and its LP relaxation as a bound,
    - greedy and CELF,
    - gradient methods on a smooth relaxation (projected gradient, Nesterov, Frank-Wolfe, Adam, SPSA), rounded to the top 10,
-   - SPSA tuning a simple seeding rule over degree, PageRank, core number and degree-discount, trained on 5 ego networks and tested on the other 5.
+   - SPSA tuning a simple seeding rule over degree, PageRank, core number, a neighbour-penalized degree and clustering (plus a neighbour discount), trained on 5 ego networks and tested on the other 5.
 
    Every seed set is scored on 1,000 fresh cascades it was not chosen on.
 
@@ -50,12 +50,12 @@ cd influence-maximization
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python scripts/download_data.py        # SNAP ego-Facebook into data/raw (git-ignored)
-pytest -q                              # quick tests
+pytest -q                              # quick tests (Part 1 needs the SNAP data; Part 2 tests use a toy graph)
 ```
 
-**Random seed:** every random draw uses seed **42** (`src/config.py`). Per-run and per-scenario seeds are derived from 42 with `derive_seed(...)`, and every notebook sets it in its first cell.
+**Random seed:** every random draw uses seed **42** (`src/config.py` for Part 1, `seeding/config.py` for Part 2). Per-run and per-scenario seeds are derived from 42 with `derive_seed(...)`, and every notebook sets it in its first cell.
 
-**Gurobi (Part 2):** the `gurobipy` installed by pip comes with a size-limited trial license (about 2,000 variables and constraints), which is too small for the seeding IP on a full ego network. The free academic license is at https://www.gurobi.com/academia/academic-program-and-licenses/ ; activate it with `grbgetkey <key>` while on the campus network or the Berkeley VPN. If Gurobi is missing or rejects a model as too large, `src/exact_ip.py` prints a message and falls back to HiGHS through `scipy.optimize.milp`.
+**Gurobi (Part 2):** the `gurobipy` installed by pip comes with a size-limited trial license (about 2,000 variables and constraints), which is too small for the seeding IP on a full ego network. The free academic license is at https://www.gurobi.com/academia/academic-program-and-licenses/ ; activate it with `grbgetkey <key>` while on the campus network or the Berkeley VPN. If Gurobi is not available, set `SOLVER = "highs"` in `seeding/config.py` to solve the same model with HiGHS through `scipy.optimize.milp` (slower: 20 to 120 s per ego network instead of 1 to 8 s, see `results/part2/06_solver_comparison.csv`).
 
 ## Notebooks (in order)
 
@@ -107,9 +107,9 @@ Details and figures: `results/part1/` and notebooks 03 and 04.
 
 ## Part 2 results in brief (seed 42, learned p from L-BFGS, k = 10, S = 200, 1,000 fresh scenarios)
 
-* **IP vs greedy (06):** every ego-network IP solves in 0.5 to 35 s. Greedy/CELF reaches 99.1 to 100% of the IP optimum in-sample, in about 1 ms. On fresh scenarios, greedy beats the IP's seeds on 8 of 10 networks (101.2% of the IP on average). This is SAA overfitting: the IP leaves the giant live component to luck, and the gap closes as S grows from 10 to 800. On the combined graph (flat p = 0.01), the IP hits the 300 s limit at k = 25 and 50 with a 0.7 to 1.3% gap. Greedy is within 1% of it.
+* **IP vs greedy (06):** every ego-network IP solves in 0.1 to 35 s (median 1.4 s). Greedy/CELF reaches 99.1 to 100% of the IP optimum in-sample, in about 1 ms. On fresh scenarios, greedy beats the IP's seeds on 8 of 10 networks (101.2% of the IP on average). This is SAA overfitting: the IP leaves the giant live component to luck, and the gap closes as S grows from 10 to 800. On the combined graph (flat p = 0.01), the IP hits the 300 s limit at k = 25 and 50 with a 0.7 to 1.3% gap. Greedy is within 1% of it.
 * **Relaxation (07):** Nesterov is within 0.8% of the IP on every network (mean 99.7%), as good as greedy. Frank-Wolfe averages 99.6%. Fixed-step PGD is step-size sensitive (89% on ego 1684). Adam on the raw gradient barely moves (9 to 42% of the IP); feeding it the gradient minus its mean gets it to 96 to 99%.
-* **SPSA (08):** on F, SPSA matches Nesterov for small candidate lists but gets only 44 to 76% of greedy over all people. Tuning a 6-number rule (5 feature weights plus a neighbour discount) with SPSA on 5 ego networks gives 97.7% of greedy on the 5 held-out networks, where top-k by any single feature gets 85 to 88% and random gets 91%.
+* **SPSA (08):** on F, SPSA matches Nesterov for small candidate lists but gets only 44 to 76% of greedy over all people. Tuning a 6-number rule (5 feature weights plus a neighbour discount) with SPSA on 5 ego networks gives 97.7% of greedy on the 5 held-out networks, where top-k by degree, PageRank or core number alone gets 85 to 88% and random gets 91%.
 * **Key experiment (09):** in the original single-batch comparison, the mean signed regret across networks for a different trained optimizer was within 0.5% of the L-BFGS reference for all three seeding methods. The flat-p baseline had 0.9% to 2.9% mean regret, depending on the seeding method.
 * **CELF stability (09, Section 4):** across five independent batches of 200 selection scenarios per network, redrawing the cascades while keeping L-BFGS fixed left 3.57 of 10 seeds in common and changed mean reach by 0.37% in absolute terms. Switching training optimizers on matched scenarios left 4.92–7.60 seeds in common and changed mean reach by 0.17–0.30% in absolute terms. The flat-p model had 0.33% mean signed regret. These are descriptive results across ten networks, scored on independent simulated cascades under the L-BFGS probabilities. See [the figure](results/part2/figures/09_celf_stability.png) and [summary](results/part2/09_celf_stability_summary.csv).
 
@@ -117,15 +117,14 @@ Details and figures: `results/part1/` and notebooks 03 and 04.
 
 ```
 data/raw/          SNAP files (git-ignored), data/processed/ bridge hand-off files
-docs/              project_plan.md (current merged plan), course guidelines, earlier pitch and guide
+docs/              final report (INDENG240_Final_Report.tex/.pdf), presentation/ (slides, speaker notes), project_plan.md, course guidelines, earlier pitch and guide
 notebooks/         01 to 04 (Part 1), 05 to 09 (Part 2 and key experiment), executed; py/ = Part 2 notebook sources
 results/part1/     Part 1 CSVs and figures
 results/part2/     Part 2 CSVs and figures/
 seeding/           Part 2 code: cascade, ip, greedy, relax, spsa, probs, data, evaluate, config
 scripts/           download_data.py, run_part1.py, run_bridge.py, nbtools.py
 src/               data, logreg (Part 1), bridge, experiments_part1, plots; Part 2 modules (cascades, exact_ip, greedy, relaxation, policy, baselines, evaluate)
-tests/             pytest tests for Part 1
-report/            report drafts (empty for now)
+tests/             pytest tests for Part 1 (test_part1.py) and Part 2 (test_seeding.py)
 ```
 
 `docs/project_plan.md` is the current plan (merged plan). The earlier `docs/INDENG240_Project_Pitch.pdf` and `docs/INDENG240_Project_Guide.pdf` describe the group guide that the merged plan builds on; where they differ, the merged plan wins.

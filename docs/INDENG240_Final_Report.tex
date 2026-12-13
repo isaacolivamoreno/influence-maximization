@@ -97,7 +97,7 @@
 
 Imagine you can tell only ten people about a campus event. You want the news to keep spreading through their friends. Which ten should hear it first? Popular people are tempting picks, but if they all know the same people, choosing someone from a different circle may spread the message farther. We call the first ten people the \emph{seeds} and the task of picking them \emph{influence maximization}.
 
-\callout{What we found}{Different groups of ten reached about the same number of people in our simulations. Redrawing the simulated spread changed more names than switching training optimizers. A fast greedy method also achieved 99.77\pct{} of the integer program's reach on the scenarios used to choose the seeds.}
+\callout{What we found}{Different groups of ten reached about the same number of people in our simulations. Redrawing the simulated spread changed more names than switching training optimizers on the same draws. A fast greedy method also achieved 99.77\pct{} of the integer program's reach on the scenarios used to choose the seeds.}
 
 \subhead{How the project works}
 
@@ -264,7 +264,7 @@ We draw 200 scenarios to choose seeds and use 1,000 fresh scenarios to evaluate 
 
 \subhead{The integer program}
 
-Let \(V\) be the people in the network, \(\mathcal C_s\) the connected groups in scenario \(s\), and \(|C|\) the number of people in group \(C\). Set \(x_u=1\) if person \(u\) is a seed, and let \(y_{sC}\) indicate whether the message reaches group \(C\) in scenario \(s\). Gurobi solves the model below.
+Let \(V\) be the people in the network, \(\mathcal C_s\) the connected groups in scenario \(s\), and \(|C|\) the number of people in group \(C\). Set \(x_u=1\) if person \(u\) is a seed, and let \(y_{sC}\) indicate whether the message reaches group \(C\) in scenario \(s\). Gurobi solves the model below to a proven optimality gap of 0.01\pct{}.
 \[
 \begin{aligned}
 \max_{x,y}\qquad & \frac{1}{S}\sum_{s=1}^{S}\sum_{C\in\mathcal C_s}|C|\,y_{sC} \\
@@ -278,14 +278,14 @@ The objective counts the average number of people reached. The first constraint 
 
 \subhead{Two alternatives to the integer program}
 
-\textbf{Greedy.} Start with an empty list. Add the person who brings in the most \emph{new} people on average, then repeat until the list has ten names. CELF is a faster implementation of the same greedy rule. It saves past gains and recomputes them only when they might affect the next choice [3].
+\textbf{Greedy.} Start with an empty list. Add the person who brings in the most \emph{new} people on average, then repeat until the list has ten names. Because average reach is a coverage function, which is monotone and submodular, greedy is guaranteed at least \(1-1/e\approx63\pct{}\) of the optimum [2]. CELF is a faster implementation of the same greedy rule. It saves past gains and recomputes them only when they might affect the next choice [3].
 
-\textbf{Gradient methods.} Temporarily let the seed decision \(q_u\) be any number from 0 to 1, with \(\sum_u q_u=10\). If people are selected independently with those probabilities, the chance of reaching group \(C\) is \(1-\prod_{u\in C}(1-q_u)\). The resulting average reach has a gradient we can compute. We try several ways to move uphill, including Nesterov and Frank--Wolfe, then take the ten largest \(q_u\) to get a valid list. The appendix gives the objective and a compact code excerpt.
+\textbf{Gradient methods.} Temporarily let the seed decision \(q_u\) be any number from 0 to 1, with \(\sum_u q_u=10\). If people are selected independently with those probabilities, the chance of reaching group \(C\) is \(1-\prod_{u\in C}(1-q_u)\). The resulting average reach has a gradient we can compute. We try several ways to move uphill, including Nesterov and Frank--Wolfe, then take the ten largest \(q_u\) to get a valid list. The appendix gives the objective and a compact code excerpt. Greedy with CELF and this relaxation, the multilinear extension of the reach function, are the two methods we use from outside the course.
 
 \newpage
 \pagetitle{4. Greedy nearly matched the solver}
 
-Across all ten networks, CELF averaged 99.77\pct{} of the integer program's reach on the scenarios used for selection. It was within 0.87\pct{} of the integer program on every network. CELF also scored higher on eight of the ten networks when both lists were evaluated on fresh scenarios. The integer program optimizes the particular selection sample, so its ranking can change on another batch of cascades.
+Across all ten networks, CELF averaged 99.77\pct{} of the integer program's reach on the scenarios used for selection, far above its 63\pct{} worst-case guarantee. It was within 0.87\pct{} of the integer program on every network. CELF also scored higher on eight of the ten networks when both lists were evaluated on fresh scenarios. The integer program optimizes the particular selection sample, so its ranking can change on another batch of cascades.
 
 \noindent\begin{tabularx}{\linewidth}{@{}Xrr@{}}
 \toprule

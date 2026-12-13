@@ -2,7 +2,10 @@
 
 1. `spsa`: a generic SPSA maximizer (Spall 1998) with an optional projection.
 2. Seeding rule with 6 numbers: score_u = w . z_u over 5 standardized node
-   features (degree, PageRank, core number, degree discount, clustering).
+   features (degree, PageRank, core number, penalized degree, clustering).
+   "penalized degree" is deg(u) - p * sum of its friends' degrees. It is NOT
+   the Chen et al. degree-discount heuristic (greedy.degree_discount_seeds):
+   on the dense ego networks the penalty dominates, so it ranks hubs last.
    Seeds are picked one at a time by highest score, and after each pick the
    picked person's friends lose `lam` from their score (a neighbour discount,
    so seeds spread out instead of piling into one dense cluster). SPSA tunes
@@ -19,7 +22,7 @@ import numpy as np
 from .cascade import Scenarios
 from .data import Net
 
-FEATURES = ["degree", "pagerank", "core", "degree_discount", "clustering"]
+FEATURES = ["degree", "pagerank", "core", "penalized_degree", "clustering"]
 
 
 def spsa(f, theta0, iters=200, a=0.1, c=0.1, A=None, alpha=0.602, gamma=0.101,
@@ -59,13 +62,16 @@ def node_features(net: Net, p: float = 0.02, names=FEATURES) -> np.ndarray:
         pr = nx.pagerank(net.G); cols["pagerank"] = np.array([pr[i] for i in range(net.n)])
     if "core" in names:
         cn = nx.core_number(net.G); cols["core"] = np.array([cn[i] for i in range(net.n)], float)
-    if "degree_discount" in names:
-        # one-step degree discount: degree minus the expected overlap with
-        # high-degree neighbours (a cheap, seed-independent version)
+    if "penalized_degree" in names:
+        # deg(u) - p * (sum of the friends' degrees): own degree minus a penalty
+        # for sitting among hubs. Seed-independent, so it is not the Chen et al.
+        # degree discount (that one only discounts friends of chosen seeds).
+        # With p ~ 0.06 and friends of degree ~100 the penalty outweighs the
+        # degree, so on its own this feature favours low-degree people.
         nb_deg = np.zeros(net.n)
         np.add.at(nb_deg, net.edges[:, 0], deg[net.edges[:, 1]])
         np.add.at(nb_deg, net.edges[:, 1], deg[net.edges[:, 0]])
-        cols["degree_discount"] = deg - p * nb_deg / np.maximum(deg, 1) * deg
+        cols["penalized_degree"] = deg - p * nb_deg / np.maximum(deg, 1) * deg  # = deg - p * nb_deg (kept in the form that produced the results)
     if "clustering" in names:
         cl = nx.clustering(net.G); cols["clustering"] = np.array([cl[i] for i in range(net.n)])
     if "betweenness" in names:
