@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>K People, One Message | Budget lab</title>
+<meta name="description" content="Pick a Facebook ego network, set a budget, a headcount cap and tier fees, and compare the knapsack integer program with budget-aware greedy and most friends first." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%233b5998'/%3E%3Ccircle cx='11' cy='12' r='4' fill='%23fff'/%3E%3Ccircle cx='22' cy='20' r='4' fill='%23d9534f'/%3E%3Cpath d='M11 12 22 20' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="/">kpeople<span>.onemessage</span></a>
+    <span class="search" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+      Budget lab
+    </span>
+    <span class="top-note">Knapsack IP vs. greedy vs. most friends first</span>
+  </div>
+</header>
+
+<main class="page">
+  <aside class="side">
+    <section class="card">
+      <h2 class="card-h">Ego network</h2>
+      <div class="card-b">
+        <label class="lbl" for="ego">Facebook ego network</label>
+        <select id="ego" class="in"></select>
+        <dl class="facts">
+          <div><dt>People</dt><dd id="f-people">-</dd></div>
+          <div><dt>Friendships</dt><dd id="f-edges">-</dd></div>
+        </dl>
+        <ul class="tiers" id="f-tiers"></ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-h">Budget and people</h2>
+      <div class="card-b">
+        <div class="ctl">
+          <div class="ctl-top"><label class="lbl" for="budget-n">Budget</label>
+            <span class="money"><span>$</span><input id="budget-n" class="in num" type="number" min="100" max="2500" step="50" value="1000" /></span></div>
+          <input id="budget" type="range" min="100" max="2500" step="50" value="1000" aria-label="Budget slider" />
+          <div class="ticks"><span>$100</span><span>$2,500</span></div>
+        </div>
+        <div class="ctl">
+          <div class="ctl-top"><label class="lbl" for="cap-n">Max people</label>
+            <input id="cap-n" class="in num small" type="number" min="1" max="15" step="1" value="9" /></div>
+          <input id="cap" type="range" min="1" max="15" step="1" value="9" aria-label="Max people slider" />
+          <div class="ticks"><span>1</span><span>15</span></div>
+          <label class="check"><input id="nocap" type="checkbox" /> No cap (budget only)</label>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-h">Tier fees</h2>
+      <div class="card-b">
+        <p class="hint">People are ranked by friend count inside the chosen network.</p>
+        <div class="fees">
+          <label class="fee f-top"><span class="fee-k"><i class="sw top"></i>Top 10%</span><span class="money"><span>$</span><input id="fee0" class="in num" type="number" min="1" step="10" value="500" /></span></label>
+          <label class="fee f-mid"><span class="fee-k"><i class="sw mid"></i>Next 30%</span><span class="money"><span>$</span><input id="fee1" class="in num" type="number" min="1" step="10" value="250" /></span></label>
+          <label class="fee f-low"><span class="fee-k"><i class="sw low"></i>Remaining 60%</span><span class="money"><span>$</span><input id="fee2" class="in num" type="number" min="1" step="10" value="100" /></span></label>
+        </div>
+        <div class="presets" role="group" aria-label="Fee presets">
+          <button type="button" class="chip" data-fees="500,250,100">Default ($500 / $250 / $100)</button>
+          <button type="button" class="chip" data-fees="450,250,100">Top-tier discount ($450 / $250 / $100)</button>
+          <button type="button" class="chip" data-fees="100,100,100">Flat ($100 each)</button>
+        </div>
+      </div>
+    </section>
+
+    <button id="run" class="go" type="button">Run optimization</button>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </aside>
+
+  <section class="main">
+    <div class="kpis">
+      <div class="kpi"><span class="kpi-l">Best fresh reach</span><span class="kpi-n" id="k-reach">-</span><span class="kpi-s" id="k-reach-s">people on average</span></div>
+      <div class="kpi"><span class="kpi-l">Budget used</span><span class="kpi-n" id="k-spend">-</span><span class="kpi-s" id="k-spend-s">&nbsp;</span></div>
+      <div class="kpi"><span class="kpi-l">Headcount</span><span class="kpi-n" id="k-head">-</span><span class="kpi-s" id="k-head-s">&nbsp;</span></div>
+      <div class="kpi good"><span class="kpi-l">Gain vs. most friends first</span><span class="kpi-n" id="k-gain">-</span><span class="kpi-s" id="k-gain-s">&nbsp;</span></div>
+    </div>
+
+    <div class="grid2">
+      <section class="card">
+        <h2 class="card-h">Expected reach on 1,000 fresh scenarios</h2>
+        <div class="card-b">
+          <div id="bars" class="bars"></div>
+          <p class="hint" id="bars-note">Seeds are chosen on 200 sampled scenarios and scored on 1,000 fresh ones.</p>
+        </div>
+      </section>
+      <section class="card">
+        <h2 class="card-h">Where the money goes</h2>
+        <div class="card-b">
+          <div id="spend" class="spend"></div>
+          <div class="legend"><span><i class="sw top"></i>Top 10%</span><span><i class="sw mid"></i>Next 30%</span><span><i class="sw low"></i>Remaining 60%</span><span><i class="sw left"></i>Unspent</span></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-h tabs-h">
+        <h2>Network map</h2>
+        <div class="tabs" role="tablist" aria-label="Method">
+          <button role="tab" class="tab" data-m="ip" aria-selected="true"><i class="dot ip"></i>Knapsack IP</button>
+          <button role="tab" class="tab" data-m="greedy" aria-selected="false"><i class="dot greedy"></i>Budget-aware greedy</button>
+          <button role="tab" class="tab" data-m="degree" aria-selected="false"><i class="dot degree"></i>Most friends first</button>
+        </div>
+      </div>
+      <div class="card-b map-b">
+        <div class="map-wrap">
+          <canvas id="map" aria-label="Friendship network with the chosen people highlighted"></canvas>
+          <div id="tip" class="tip" hidden></div>
+        </div>
+        <div class="map-foot">
+          <div class="legend"><span><i class="sw top"></i>Top 10%</span><span><i class="sw mid"></i>Next 30%</span><span><i class="sw low"></i>Remaining 60%</span><span><i class="ring" id="ring-key"></i>Chosen</span></div>
+          <span class="hint" id="map-note"></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid2 wide-left">
+      <section class="card">
+        <h2 class="card-h" id="lineup-h">Selected lineup</h2>
+        <div class="card-b tbl-b">
+          <table class="tbl">
+            <thead><tr><th>#</th><th>Facebook ID</th><th>Friends</th><th>Tier</th><th class="r">Fee</th></tr></thead>
+            <tbody id="lineup"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card">
+        <h2 class="card-h">Method details</h2>
+        <div class="card-b">
+          <table class="tbl det">
+            <thead><tr><th></th><th class="r">IP</th><th class="r">Greedy</th><th class="r">Friends</th></tr></thead>
+            <tbody id="details"></tbody>
+          </table>
+          <p class="callout" id="ip-status"></p>
+        </div>
+      </section>
+    </div>
+
+    <footer class="foot">
+      <p>Data: public SNAP ego-Facebook networks (McAuley and Leskovec, 2012). Pass-on chances come from the project's L-BFGS friendship model. Fees are illustrative assumptions, not Facebook data.</p>
+      <p>K People, One Message is a group project for Optimization Analytics at UC Berkeley.</p>
+    </footer>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
