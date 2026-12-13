@@ -3,7 +3,7 @@
 \usepackage[no-math]{fontspec}
 \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
 \usepackage[letterpaper,top=.77in,bottom=.70in,left=.84in,right=.84in,headheight=14pt,headsep=.20in,footskip=.34in]{geometry}
-\usepackage{amsmath,booktabs,array,tabularx,xcolor,fancyhdr,tikz}
+\usepackage{amsmath,booktabs,array,tabularx,xcolor,fancyhdr,tikz,graphicx}
 \usetikzlibrary{arrows.meta}
 \definecolor{Charcoal}{HTML}{505050}
 \definecolor{Copper}{HTML}{B64C13}
@@ -18,10 +18,7 @@
 \definecolor{Line}{HTML}{C8C8C8}
 \definecolor{PanelGray}{HTML}{F1F1F1}
 \usepackage[colorlinks=true,linkcolor=black,urlcolor=black,pageanchor=false]{hyperref}
-% Insert the Box or Google Drive share URL between these braces.
-\newcommand{\VideoURL}{}
-\newcommand{\NoVideoURL}{}
-\hypersetup{pdftitle={Ten People, One Message},pdfsubject={INDENG 240 final report}}
+\hypersetup{pdftitle={K People, One Message},pdfsubject={INDENG 240 final report}}
 \color{Ink}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{7pt}
@@ -34,7 +31,7 @@
 \fancyhf{}
 \fancyhead[L]{\small\bfseries\color{black} INDENG 240 / OPTIMIZATION ANALYTICS}
 \fancyhead[R]{\small\color{Muted} UC BERKELEY \enspace|\enspace FALL 2026}
-\fancyfoot[L]{\small\color{black} Ten People, One Message}
+\fancyfoot[L]{\small\color{black} K People, One Message}
 \fancyfoot[R]{\small\bfseries\color{black} \thepage}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{Line}\leaders\hrule height .5pt\hfill}}
 \renewcommand{\footrulewidth}{0pt}
@@ -48,10 +45,6 @@
   \colorbox{PanelGray}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
   {\bfseries\color{black}#1}\par\vspace{2pt}#2}}%
   \endgroup\par}
-\newcommand{\videoline}{\ifx\VideoURL\NoVideoURL
-  \textcolor{black}{\small\bfseries Presentation video}\enspace
-  {\small Add the share link before submission.}%
-  \else\href{\VideoURL}{\small\bfseries Watch the presentation video}\fi}
 \newcommand{\pct}{\%}
 \tikzset{diagram text/.style={font=\small,text=black}, figure label/.style={font=\footnotesize,text=black},
          flow card/.style={rounded corners=2pt,line width=.85pt,inner sep=7pt,
@@ -63,14 +56,12 @@
 
 \begin{document}
 \thispagestyle{empty}
-\noindent\videoline
-
 \vspace*{1.02in}
 {\large\bfseries INDENG 240 Final Project\par}
 \vspace{13pt}
-{\color{black}\bfseries\fontsize{37}{42}\selectfont Ten People, One Message\par}
+{\color{black}\bfseries\fontsize{37}{42}\selectfont K People, One Message\par}
 \vspace{6pt}
-{\color{black}\fontsize{18}{22}\selectfont How model training and seed selection shape\\simulated message spread in Facebook networks\par}
+{\color{black}\fontsize{18}{22}\selectfont How training choices, seed counts, and budgets\\shape influence maximization on Facebook\par}
 \vspace{18pt}
 {\large UC Berkeley \enspace|\enspace Optimization Analytics \enspace|\enspace Fall 2026\par}
 
@@ -85,8 +76,9 @@
 2 & Learning which pairs look like friends & 2\\
 3 & Choosing ten people & 3\\
 4 & Greedy nearly matched the solver & 4\\
-5 & Different names, similar reach & 5\\
- & Appendix and references & 6\\
+5 & Different names, similar reach & 6\\
+6 & Real-world use: a promotion budget & 7\\
+ & Appendix and references & 9\\
 \bottomrule
 \end{tabularx}
 \clearpage
@@ -97,7 +89,7 @@
 
 Imagine you can tell only ten people about a campus event. You want the news to keep spreading through their friends. Which ten should hear it first? Popular people are tempting picks, but if they all know the same people, choosing someone from a different circle may spread the message farther. We call the first ten people the \emph{seeds} and the task of picking them \emph{influence maximization}.
 
-\callout{What we found}{Different groups of ten reached about the same number of people in our simulations. Redrawing the simulated spread changed more names than switching training optimizers on the same draws. A fast greedy method also achieved 99.77\pct{} of the integer program's reach on the scenarios used to choose the seeds.}
+\callout{What we found}{Different groups of ten reached about the same number of people in our simulations. Redrawing the simulated spread changed more names than switching training optimizers. A fast greedy method also achieved 99.77\pct{} of the integer program's reach on the scenarios used to choose the seeds.}
 
 \subhead{How the project works}
 
@@ -264,7 +256,7 @@ We draw 200 scenarios to choose seeds and use 1,000 fresh scenarios to evaluate 
 
 \subhead{The integer program}
 
-Let \(V\) be the people in the network, \(\mathcal C_s\) the connected groups in scenario \(s\), and \(|C|\) the number of people in group \(C\). Set \(x_u=1\) if person \(u\) is a seed, and let \(y_{sC}\) indicate whether the message reaches group \(C\) in scenario \(s\). Gurobi solves the model below to a proven optimality gap of 0.01\pct{}.
+Let \(V\) be the people in the network, \(\mathcal C_s\) the connected groups in scenario \(s\), and \(|C|\) the number of people in group \(C\). Set \(x_u=1\) if person \(u\) is a seed, and let \(y_{sC}\) indicate whether the message reaches group \(C\) in scenario \(s\). Gurobi solves the model below.
 \[
 \begin{aligned}
 \max_{x,y}\qquad & \frac{1}{S}\sum_{s=1}^{S}\sum_{C\in\mathcal C_s}|C|\,y_{sC} \\
@@ -274,18 +266,18 @@ Let \(V\) be the people in the network, \(\mathcal C_s\) the connected groups in
   \quad (s=1,\ldots,S,\ C\in\mathcal C_s).
 \end{aligned}
 \]
-The objective counts the average number of people reached. The first constraint gives us exactly ten invitations. The second lets a group contribute only if it contains at least one seed. Since each group has a positive size, the objective sets \(y_{sC}\) to one whenever it can. This allows the solver to keep only the seed choices binary.
+The objective counts the average number of people reached. The first constraint gives us exactly ten invitations, our main budget. Section 4 also tries one to ten, and Section 6 replaces it with a budget. The second lets a group contribute only if it contains at least one seed. Since each group has a positive size, the objective sets \(y_{sC}\) to one whenever it can. This allows the solver to keep only the seed choices binary.
 
 \subhead{Two alternatives to the integer program}
 
-\textbf{Greedy.} Start with an empty list. Add the person who brings in the most \emph{new} people on average, then repeat until the list has ten names. Because average reach is a coverage function, which is monotone and submodular, greedy is guaranteed at least \(1-1/e\approx63\pct{}\) of the optimum [2]. CELF is a faster implementation of the same greedy rule. It saves past gains and recomputes them only when they might affect the next choice [3].
+\textbf{Greedy.} Start with an empty list. Add the person who brings in the most \emph{new} people on average, then repeat until the list has ten names. CELF is a faster implementation of the same greedy rule. It saves past gains and recomputes them only when they might affect the next choice [3].
 
-\textbf{Gradient methods.} Temporarily let the seed decision \(q_u\) be any number from 0 to 1, with \(\sum_u q_u=10\). If people are selected independently with those probabilities, the chance of reaching group \(C\) is \(1-\prod_{u\in C}(1-q_u)\). The resulting average reach has a gradient we can compute. We try several ways to move uphill, including Nesterov and Frank--Wolfe, then take the ten largest \(q_u\) to get a valid list. The appendix gives the objective and a compact code excerpt. Greedy with CELF and this relaxation, the multilinear extension of the reach function, are the two methods we use from outside the course.
+\textbf{Gradient methods.} Temporarily let the seed decision \(q_u\) be any number from 0 to 1, with \(\sum_u q_u=10\). If people are selected independently with those probabilities, the chance of reaching group \(C\) is \(1-\prod_{u\in C}(1-q_u)\). The resulting average reach has a gradient we can compute. We try several ways to move uphill, including Nesterov and Frank--Wolfe, then take the ten largest \(q_u\) to get a valid list. The appendix gives the objective and a compact code excerpt.
 
 \newpage
 \pagetitle{4. Greedy nearly matched the solver}
 
-Across all ten networks, CELF averaged 99.77\pct{} of the integer program's reach on the scenarios used for selection, far above its 63\pct{} worst-case guarantee. It was within 0.87\pct{} of the integer program on every network. CELF also scored higher on eight of the ten networks when both lists were evaluated on fresh scenarios. The integer program optimizes the particular selection sample, so its ranking can change on another batch of cascades.
+Across all ten networks, CELF averaged 99.77\pct{} of the integer program's reach on the scenarios used for selection. It was within 0.87\pct{} of the integer program on every network. CELF also scored higher on eight of the ten networks when both lists were evaluated on fresh scenarios. The integer program optimizes the particular selection sample, so its ranking can change on another batch of cascades.
 
 \noindent\begin{tabularx}{\linewidth}{@{}Xrr@{}}
 \toprule
@@ -336,6 +328,33 @@ Nesterov and Frank--Wolfe made good choices after rounding. Nesterov stayed with
 SPSA was much more sensitive to the setup. On the full candidate lists in the dimension study, it averaged about 45--76\pct{} of the corresponding greedy reach, depending on the graph. It did better on some smaller candidate lists, although the larger lists also introduced different users. In a separate experiment, SPSA tuned only six numbers in a rule that scores each user and discourages picking neighbors of people already selected. Trained on five ego networks, the rule averaged \textbf{97.68\pct{}} of greedy's reach on the other five networks.
 
 \newpage
+\subhead{How many seeds are worth it?}
+
+The integer program in Section 3 fixes the budget at ten seeds. To see how the answer changes with that number, we chose \(k=1, 2, 3, 5, 7\) and 10 seeds in every ego network with the same six methods. The forwarding chances and the 200 selection and 1,000 fresh scenarios stay the same for every \(k\), so the ten-seed results reproduce Table 2.
+
+The ranking of the methods did not change with \(k\). On average, CELF, Nesterov and Frank--Wolfe stayed within 1.2\pct{} of the integer program at every seed count. Picking by friend count fell from 97.55\pct{} of the integer program with one seed to 85.74\pct{} with ten, because each extra popular person tends to land in a group that is already reached. Table 3 gives the fresh-scenario values.
+
+\begin{center}
+\includegraphics[width=\linewidth]{../results/part2/figures/10_vary_k.png}
+\end{center}
+\captiontext{Figure 5. Left: reach of each method as a share of the integer program on the selection scenarios. Right: share of the ten-seed reach that CELF gets with \(k\) seeds on fresh scenarios. The band spans the ten networks. From Notebook 10.}
+
+The first seed did most of the work. With CELF, one seed reached 211.5 people on average and ten seeds reached 235.2, only 11\pct{} more. The pattern depends on the network. In ego network 107, the largest, one seed already got 96.7\pct{} of the ten-seed reach. In ego network 3980, the smallest, it got 18.7\pct{}, and each extra seed kept adding people from groups the earlier seeds had missed. Extra invitations pay off mainly in networks without one dominant group, and Section 6 returns to this idea when each seed has a price.
+
+\noindent\begin{tabularx}{\linewidth}{@{}Xrrrrrr@{}}
+\toprule
+\textbf{\color{black}Method} & \(k=1\) & \(k=2\) & \(k=3\) & \(k=5\) & \(k=7\) & \(k=10\)\\
+\midrule
+CELF & 100.03 & 100.47 & 100.55 & 100.63 & 100.72 & 101.22\\
+Nesterov & 100.03 & 99.72 & 99.67 & 99.86 & 100.72 & 101.07\\
+Frank--Wolfe & 100.03 & 99.98 & 100.66 & 100.62 & 100.34 & 100.97\\
+Degree discount & 98.45 & 97.33 & 96.48 & 94.83 & 95.09 & 94.88\\
+Highest degree & 98.45 & 96.44 & 94.38 & 92.56 & 90.29 & 88.30\\
+\bottomrule
+\end{tabularx}
+\captiontext{Table 3. Fresh-scenario reach as a percentage of the integer program's, averaged over the ten ego networks. The \(k=10\) column reproduces the fresh column of Table 2 (Nesterov is 101.0746\pct{}, which Table 2 rounds up to 101.08\pct{}). From Notebook 10.}
+
+\newpage
 \pagetitle{5. Different names, similar reach}
 
 To separate changes in the training method from changes in the simulation draw, we reran CELF on five batches of 200 selection scenarios per network. When comparing trained models we held the scenario draws fixed, using the same random number for each friendship in a batch. We also redrew the scenarios while keeping the L-BFGS model fixed. Every group was scored on the same 1,000 fresh L-BFGS cascades for its network.
@@ -357,19 +376,64 @@ To separate changes in the training method from changes in the simulation draw, 
 \plotrow{Flat chance}{Charcoal}{.76in}{4.22}{1.56in}{0.47\pct{}}
 \end{tabular}
 \smallrule
-\captiontext{Figure 5. Five-run CELF comparison across ten ego networks. Shorter bars in the left column mean more names changed. The right column gives absolute differences in the two groups' average reach, relative to their midpoint. Blue groups the basic gradient methods, violet the adaptive methods, and orange marks SPSA. All probability models are compared with L-BFGS. From Notebook 09.}
+\captiontext{Figure 6. Five-run CELF comparison across ten ego networks. Shorter bars in the left column mean more names changed. The right column gives absolute differences in the two groups' average reach, relative to their midpoint. Blue groups the basic gradient methods, violet the adaptive methods, and orange marks SPSA. All probability models are compared with L-BFGS. From Notebook 09.}
 
-Redrawing scenarios with L-BFGS fixed left 3.57 names in common and changed average reach by 0.37\pct{}. Changing the training method left 4.92--7.60 names in common, with a largest individual reach difference of 1.41\pct{}. The flat model used the same mean forwarding chance on every edge and reached 0.33\pct{} fewer people on average under L-BFGS evaluation.
+With L-BFGS fixed, the groups shared 3.57 names on average. Switching to a different trained model left 4.92--7.60 names in common. Even in the comparison where about six names changed, the groups' reach differed by just 0.37\pct{} on average. The largest individual reach difference between trained models was 1.41\pct{}. The flat model used the same mean forwarding chance on every edge and reached 0.33\pct{} fewer people on average under L-BFGS evaluation.
 
 \subhead{What the answer depends on}
 
-The data records friendships and profile attributes. We simulated forwarding with independent edge draws and scored all groups under the L-BFGS model. Networks and training and test pairs can share people. Observed sharing data would let us test whether these results hold in practice.
+The data records friendships and profile attributes. We assumed how messages would be forwarded, including the 0.1 scale and independent edge draws, and evaluated reach under the L-BFGS model. The ten ego networks can share users, and test pairs can share people with training pairs. The comparisons describe these networks and this model. Observed sharing data would let us test whether the same patterns appear in actual cascades.
 
-\subhead{What matters at scale}
+\textbf{Conclusion.} If the goal is strong simulated reach, CELF is a practical first choice for this setup. If the specific names matter, report how often they are selected across scenario draws. A single list of ten can look definitive even when several alternatives perform almost identically. When invitations are limited, the first one matters most, and extra ones pay off mainly in networks without one dominant group.
 
-For a larger network, test mini-batch Adam to train the model and CELF to choose the seeds. Adam trains on small batches and took roughly one twenty-fifth of the time L-BFGS took, with a 0.19\pct{} average difference in simulated reach. Our 4,039-person test used a fixed 1\pct{} forwarding chance. Training and seeding together still need a larger test.
+\newpage
+\pagetitle{6. Real-world use: a promotion budget}
 
-With a limited outreach budget, a campus event or volunteer drive could use this approach to choose initial contacts from different circles. Groups with similar reach offer alternatives when someone is unavailable. If the names matter, report how often each person is selected across simulations.
+Suppose a club has a fixed budget to pay a few people to share an event announcement. Our main model gives exactly ten free invitations, but in practice people with larger networks usually charge more. The model handles this by changing one constraint and adding one more. All other constraints of the integer program in Section 3 stay the same.
+\[
+ \sum_{u\in V}x_u=10 \qquad\longrightarrow\qquad \sum_{u\in V}c_u x_u\le B \quad\text{(spending limit)},\qquad \sum_{u\in V}x_u\le 9 \quad\text{(fewer than 10 people)}.
+\]
+Here \(c_u\) is the fee for person \(u\) and \(B\) is the budget. The first constraint is a knapsack constraint: each person has a price, and we want the most reach that fits in the budget. The second keeps the campaign small, so a larger budget has to go toward better-connected people instead of an ever longer list of cheap ones. Within each ego network we rank people by their number of friends, breaking ties by ID, and assign illustrative fees of \$500 for the top 10\pct{}, \$250 for the next 30\pct{}, and \$100 for the rest (rounding each cutoff up to a whole person). The fees are assumptions, not data.
+
+\textbf{Methods.} The \emph{knapsack IP} solves the model above and returns every person it selects, so the headcount can vary. It runs on the HiGHS solver with a two-minute limit per solve. The \emph{budget-aware greedy} rule adds the affordable person with the largest extra reach per dollar, runs plain greedy under the same limits, and keeps whichever list reaches more people on the selection scenarios. \emph{Most friends first} goes down the friend-count ranking and adds each person who still fits. All three obey both constraints, use the L-BFGS forwarding chances with the same 200 selection and 1,000 fresh scenarios per network, and leave out the central person.
+
+\noindent\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xrrrr@{}}
+\toprule
+\textbf{\color{black}Budget} & \textbf{\color{black}Method} & \textbf{\color{black}Fresh reach} & \textbf{\color{black}vs.\ IP} & \textbf{\color{black}People} & \textbf{\color{black}Spend}\\
+\midrule
+\$500 & Knapsack IP & 218.5 & 100.00\pct{} & 5.0 & \$500\\
+ & Budget-aware greedy & 221.3 & 100.80\pct{} & 5.0 & \$500\\
+ & Most friends first & 209.4 & 83.23\pct{} & 1.0 & \$500\\
+\addlinespace[2pt]
+\$1,000 & Knapsack IP & 226.2 & 100.00\pct{} & 8.8 & \$910\\
+ & Budget-aware greedy & 229.7 & 101.26\pct{} & 9.0 & \$900\\
+ & Most friends first & 211.4 & 80.71\pct{} & 2.0 & \$1,000\\
+\addlinespace[2pt]
+\$1,500 & Knapsack IP & 228.3 & 100.00\pct{} & 9.0 & \$1,295\\
+ & Budget-aware greedy & 230.6 & 97.16\pct{} & 8.9 & \$1,150\\
+ & Most friends first & 211.9 & 80.14\pct{} & 3.0 & \$1,500\\
+\bottomrule
+\end{tabularx}
+\captiontext{Table 4. Averages over the ten ego networks. Fresh reach is the average number of people reached on the 1,000 fresh scenarios. The vs.\ IP column is the mean of the network-level ratios to the IP's fresh reach, so small networks count as much as large ones. People and Spend are the average lineup size and total fees. From Notebook 11.}
+
+\begin{center}
+\includegraphics[width=\linewidth]{../results/part2/figures/11_budget.png}
+\end{center}
+\captiontext{Figure 7. Left: average fresh reach at each budget. Right: the average lineup each method bought, split by fee tier. From Notebook 11.}
+
+\subhead{What the budget buys}
+
+At \$500, the IP and greedy both bought five \$100 people in every network. At \$1,000, greedy bought nine \$100 people everywhere, and the IP did the same in eight networks and bought eight people (one \$250 and seven \$100) in ego networks 698 and 3437. With \$1,500 and the nine-person cap, extra money went into upgrades: the IP's lineups averaged 0.2 people at \$500, 2.1 at \$250 and 6.7 at \$100, for an average spend of \$1,295. Most friends first spent the whole budget on one, two or three \$500 people. Greedy reached more people than it in every network at every budget, and the IP did in 9, 10 and 9 of the ten networks.
+
+On the selection scenarios, the IP reached more people than greedy in 6, 9 and 10 of the ten networks at the three budgets, and picked the same lineup as greedy in the rest. On fresh scenarios greedy was ahead in 6 and 9 networks at \$500 and \$1,000 (the others were the same lineup), and the two split the networks five and five at \$1,500. This is the same pattern as Section 4: the IP optimizes the particular selection sample. Fifteen of the 40 IP solves stopped at the two-minute limit with a remaining gap between 0.06\pct{} and 3.38\pct{}, all in ego networks 0, 107, 414, 1684, 1912 and 3437, so those lineups are the best found rather than proven optimal.
+
+In ego network 0 with \$1,000, the two highest-ranked people (IDs 56 and 67) reached 88.7 people on average. The IP's nine \$100 people reached 97.1, about 9\pct{} more, and greedy's nine reached 98.4. Popular people tend to sit in the same large connected group, so a second expensive seed adds few new people, while cheaper people in other groups each bring in someone new.
+
+\subhead{Does a \$450 top fee change the lineup?}
+
+We repeated the \$1,000 budget with the top fee lowered from \$500 to \$450. Greedy's lineup did not change in any network. The IP's lineup changed in two networks, and neither new lineup included a top-tier person. In ego network 1684, one \$100 person was swapped for another (ID 3318 for ID 3283). In ego network 3437, the IP chose eight different people, but both solves stopped at the time limit with gaps of 3.38\pct{} and 2.66\pct{}, so that change is within the solver's unproven gap. Most friends first changed in all ten networks: two \$450 people leave \$100, enough for a third person, and its average fresh reach rose from 211.4 to 212.8. The IP's average went from 226.2 to 226.7. A 10\pct{} discount on the most popular people was not enough to make them worth buying.
+
+The same model applies whenever a fixed budget pays people to pass something on, such as free product samples, public-health outreach, or club recruitment. The appendix lists the IP's lineup in every network, and \texttt{11\_budget\_results.csv} and \texttt{11\_budget\_seed\_sets.json} hold every method's IDs.
 
 \newpage
 \begingroup
@@ -413,16 +477,71 @@ def reach_per_scenario(cid, component_size, seeds):
 
 \subhead{Reproduction settings and files}
 
-\begin{tabularx}{\linewidth}{@{}p{1.58in}X@{}}
+\begin{tabularx}{\linewidth}{@{}p{1.58in}>{\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{\color{black}Stage} & \textbf{\color{black}Project files}\\
 \midrule
 Data and training & Notebooks 01--04. \texttt{src/logreg.py}, \texttt{src/bridge.py} and \texttt{scripts/run\_part1.py}.\\
 Seeding & Notebooks 05--08. \texttt{seeding/cascade.py}, \texttt{ip.py}, \texttt{greedy.py}, \texttt{relax.py} and \texttt{spsa.py}.\\
 Stability & Notebook 09, Section 4. \texttt{09\_celf\_stability\_summary.csv} in \texttt{results/part2}.\\
+Seed count & Notebook 10. \texttt{10\_vary\_k\_results.csv} and \texttt{10\_vary\_k\_summary.csv} in \texttt{results/part2}.\\
+Budget & Notebook 11. Knapsack option of \texttt{solve\_ip} in \texttt{seeding/ip.py}, \texttt{budget\_greedy} and \texttt{tier\_costs} in \texttt{seeding/greedy.py}. \texttt{11\_budget\_results.csv}, \texttt{11\_budget\_summary.csv} and \texttt{11\_budget\_seed\_sets.json} in \texttt{results/part2}.\\
 \bottomrule
 \end{tabularx}
-\captiontext{Base random seed 42. Main seed budget \(k=10\). The seeding methods in the main comparison use 200 selection and 1,000 fresh evaluation scenarios per network. The stability experiment repeats selection five times per network. The source is available in \href{https://github.com/isaacolivamoreno/influence-maximization}{the project repository}.}
+\captiontext{Base random seed 42. Main seed budget \(k=10\). Notebook 10 also uses \(k=1, 2, 3, 5\) and 7, and Notebook 11 uses budgets of \$500, \$1,000 and \$1,500. The seeding methods in the main comparison use 200 selection and 1,000 fresh evaluation scenarios per network. The stability experiment repeats selection five times per network. The source is available in \href{https://github.com/isaacolivamoreno/influence-maximization}{the project repository}.}
+
+
+\clearpage
+\subhead{Knapsack IP lineups by network}
+
+{\footnotesize
+\setlength{\tabcolsep}{4pt}
+\noindent\begin{tabularx}{\linewidth}{@{}lrrr>{\raggedright\arraybackslash}p{1.62in}r>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Ego} & \textbf{Budget} & \textbf{People} & \textbf{Spend} & \textbf{Lineup} & \textbf{Reach} & \textbf{Selected Facebook IDs}\\
+\midrule
+0 & \$500 & 5 & \$500 & 5\(\times\)\$100 & 89.5 & 10 165 196 290 314\\
+ & \$1,000 & 9 & \$900 & 9\(\times\)\$100 & 97.1 & 10 17 28 146 165 168 177 196 290\\
+ & \$1,500 & 9 & \$1,500 & 4\(\times\)\$250 + 5\(\times\)\$100 & 102.7 & 24 115 156 177 196 309 312 314 342\\
+\addlinespace[2pt]
+107 & \$500 & 5 & \$500 & 5\(\times\)\$100 & 673.6 & 944 1428 1648 1687 1880\\
+ & \$1,000 & 9 & \$900 & 9\(\times\)\$100 & 690.0 & 944 1000 1043 1138 1307 1468 1494 1505 1895\\
+ & \$1,500 & 9 & \$900 & 9\(\times\)\$100 & 684.7 & 944 1000 1043 1138 1144 1505 1648 1687 1880\\
+\addlinespace[2pt]
+348 & \$500 & 5 & \$500 & 5\(\times\)\$100 & 117.5 & 357 427 486 488 568\\
+ & \$1,000 & 9 & \$900 & 9\(\times\)\$100 & 122.7 & 357 427 459 476 486 488 532 564 568\\
+ & \$1,500 & 9 & \$1,050 & 1\(\times\)\$250 + 8\(\times\)\$100 & 127.0 & 357 363 433 459 476 486 532 564 568\\
+\addlinespace[2pt]
+414 & \$500 & 5 & \$500 & 5\(\times\)\$100 & 70.8 & 394 597 599 643 676\\
+ & \$1,000 & 9 & \$900 & 9\(\times\)\$100 & 80.4 & 394 597 599 616 633 643 658 676 685\\
+ & \$1,500 & 9 & \$1,450 & 1\(\times\)\$500 + 1\(\times\)\$250 + 7\(\times\)\$100 & 82.0 & 559 579 596 599 618 643 662 677 685\\
+\addlinespace[2pt]
+686 & \$500 & 5 & \$500 & 5\(\times\)\$100 & 62.5 & 706 723 730 772 822\\
+ & \$1,000 & 9 & \$900 & 9\(\times\)\$100 & 71.0 & 730 737 742 756 771 772 822 833 836\\
+ & \$1,500 & 9 & \$1,450 & 1\(\times\)\$500 + 1\(\times\)\$250 + 7\(\times\)\$100 & 73.5 & 705 711 720 771 782 789 822 833 852\\
+\addlinespace[2pt]
+698 & \$500 & 5 & \$500 & 5\(\times\)\$100 & 10.4 & 772 867 880 888 890\\
+ & \$1,000 & 8 & \$950 & 1\(\times\)\$250 + 7\(\times\)\$100 & 16.0 & 713 772 867 870 880 886 888 890\\
+ & \$1,500 & 9 & \$1,500 & 4\(\times\)\$250 + 5\(\times\)\$100 & 18.3 & 703 713 800 867 870 886 888 889 890\\
+\addlinespace[2pt]
+1684 & \$500 & 5 & \$500 & 5\(\times\)\$100 & 462.0 & 990 2670 2850 3212 3318\\
+ & \$1,000 & 9 & \$900 & 9\(\times\)\$100 & 465.5 & 107 2829 2850 2889 2949 2962 3053 3314 3318\\
+ & \$1,500 & 9 & \$1,200 & 2\(\times\)\$250 + 7\(\times\)\$100 & 466.5 & 1656 2889 2930 2969 3053 3066 3283 3314 3327\\
+\addlinespace[2pt]
+1912 & \$500 & 5 & \$500 & 5\(\times\)\$100 & 550.6 & 2035 2349 2412 2474 2657\\
+ & \$1,000 & 9 & \$900 & 9\(\times\)\$100 & 551.6 & 1960 2156 2209 2341 2349 2486 2497 2558 2570\\
+ & \$1,500 & 9 & \$900 & 9\(\times\)\$100 & 544.9 & 2146 2156 2248 2296 2349 2488 2497 2558 2570\\
+\addlinespace[2pt]
+3437 & \$500 & 5 & \$500 & 5\(\times\)\$100 & 141.4 & 3533 3646 3780 3881 3889\\
+ & \$1,000 & 8 & \$950 & 1\(\times\)\$250 + 7\(\times\)\$100 & 156.3 & 3517 3532 3658 3703 3735 3832 3951 3960\\
+ & \$1,500 & 9 & \$1,500 & 4\(\times\)\$250 + 5\(\times\)\$100 & 169.6 & 3532 3602 3625 3674 3722 3815 3881 3951 3960\\
+\addlinespace[2pt]
+3980 & \$500 & 5 & \$500 & 5\(\times\)\$100 & 6.8 & 3985 3999 4003 4013 4025\\
+ & \$1,000 & 9 & \$900 & 9\(\times\)\$100 & 11.6 & 594 3985 3992 3996 3999 4003 4013 4025 4037\\
+ & \$1,500 & 9 & \$1,500 & 4\(\times\)\$250 + 5\(\times\)\$100 & 13.5 & 3985 3989 3999 4000 4003 4009 4021 4025 4031\\
+\bottomrule
+\end{tabularx}}
+\captiontext{Table 5. The knapsack IP's lineup for each ego network and budget (top fee \$500, at most nine people). Reach is the average number of people reached on the 1,000 fresh scenarios. From Notebook 11, \texttt{11\_budget\_results.csv}.}
 
 \subhead{References}
 

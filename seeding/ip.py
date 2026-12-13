@@ -4,6 +4,11 @@
     s.t. y_{s,c} <= sum_{u in c} x_u      for every scenario s, component c
          sum_u x_u = k,  x binary,  0 <= y <= 1
 
+Budget mode (costs and budget given): the cardinality constraint is replaced
+by the knapsack constraint  sum_u c_u x_u <= B,  so the solver may pick any
+affordable headcount, and every selected person is returned. An optional
+max_seeds adds the headcount cap  sum_u x_u <= max_seeds.
+
 Size reductions (all exact):
  1. One y per (scenario, component), weighted by component size, instead of
     one per (scenario, person). This is the trick from the pilot.
@@ -74,33 +79,62 @@ def build_model(sc: Scenarios, cand=None) -> CoverageModel:
     return CoverageModel(cand, a, np.asarray(w), A, stats)
 
 
-def solve_ip(sc: Scenarios, k: int, cand=None, solver: str | None = None,
+def solve_ip(sc: Scenarios, k: int | None = None, cand=None, solver: str | None = None,
              relax: bool = False, time_limit: float | None = None,
-             mip_gap: float | None = None, verbose: bool = False, model: CoverageModel | None = None) -> dict:
+             mip_gap: float | None = None, verbose: bool = False, model: CoverageModel | None = None,
+             costs=None, budget: float | None = None, max_seeds: int | None = None) -> dict:
     """Solve the SAA max-coverage IP (or its LP relaxation with relax=True).
+
+    Cardinality mode (default): exactly k seeds, sum_u x_u = k.
+    Budget mode: pass `costs` (one fee per node index, length sc.n) and
+    `budget`; the constraint becomes sum_u c_u x_u <= budget, k is ignored,
+    and every person the solver selects is returned (variable headcount),
+    with total_cost and headcount added to the result. With max_seeds the
+    headcount cap sum_u x_u <= max_seeds is added as well.
 
     Returns seeds (node indices), objective (= in-sample reach), best bound,
     gap, solve time, and model size."""
+    if (costs is None) != (budget is None):
+        raise ValueError("costs and budget must be given together")
+    if costs is None and k is None:
+        raise ValueError("give k, or costs and budget")
+    if max_seeds is not None and costs is None:
+        raise ValueError("max_seeds is only used with costs and budget")
     solver = (solver or config.SOLVER).lower()
     time_limit = time_limit or config.IP_TIME_LIMIT
     mip_gap = config.IP_MIP_GAP if mip_gap is None else mip_gap
     t0 = time.perf_counter()
     M = model or build_model(sc, cand)
     build_t = time.perf_counter() - t0
+    c = None
+    if costs is not None:
+        costs = np.asarray(costs, dtype=float)
+        if costs.shape != (sc.n,):
+            raise ValueError("costs needs one entry per node index")
+        c = costs[M.cand]              # fee of each x variable
     if solver == "gurobi":
-        out = _solve_gurobi(M, k, relax, time_limit, mip_gap, verbose)
+        out = _solve_gurobi(M, k, relax, time_limit, mip_gap, verbose, c, budget, max_seeds)
     elif solver == "highs":
-        out = _solve_highs(M, k, relax, time_limit, mip_gap, verbose)
+        out = _solve_highs(M, k, relax, time_limit, mip_gap, verbose, c, budget, max_seeds)
     else:
         raise ValueError(solver)
     out.update(build_time=build_t, **M.stats)
     xval = out.pop("x")
     out["x"] = xval
-    out["seeds"] = M.cand[np.argsort(-xval)[:k]]
+    if c is None:
+        out["seeds"] = M.cand[np.argsort(-xval)[:k]]
+    else:
+        pick = np.flatnonzero(xval > 0.5)
+        pick = pick[np.lexsort((M.cand[pick], -xval[pick]))]   # by x value, then node index
+        out["seeds"] = M.cand[pick]
+        out["total_cost"] = float(c[pick].sum())
+        out["headcount"] = int(len(pick))
+        out["budget"] = float(budget)
+        out["max_seeds"] = max_seeds
     return out
 
 
-def _solve_gurobi(M, k, relax, time_limit, mip_gap, verbose):
+def _solve_gurobi(M, k, relax, time_limit, mip_gap, verbose, fee=None, budget=None, max_seeds=None):
     import gurobipy as gp
     from gurobipy import GRB
 
@@ -116,7 +150,12 @@ def _solve_gurobi(M, k, relax, time_limit, mip_gap, verbose):
     m.setObjective(M.a @ x + M.w @ y, GRB.MAXIMIZE)
     if len(M.w):
         m.addConstr(y - M.A @ x <= 0)
-    m.addConstr(x.sum() == k)
+    if fee is None:
+        m.addConstr(x.sum() == k)
+    else:
+        m.addConstr(fee @ x <= budget)   # knapsack: total fees within the budget
+        if max_seeds is not None:
+            m.addConstr(x.sum() <= max_seeds)   # headcount cap
     t0 = time.perf_counter()
     m.optimize()
     t = time.perf_counter() - t0
@@ -128,11 +167,18 @@ def _solve_gurobi(M, k, relax, time_limit, mip_gap, verbose):
     return res
 
 
-def _solve_highs(M, k, relax, time_limit, mip_gap, verbose):
+def _solve_highs(M, k, relax, time_limit, mip_gap, verbose, fee=None, budget=None, max_seeds=None):
     from scipy.sparse import eye, hstack, vstack
     nx_, ny = len(M.cand), len(M.w)
     c = -np.r_[M.a, M.w]
-    cons = [LinearConstraint(hstack([csr_matrix(np.ones((1, nx_))), csr_matrix((1, ny))]), k, k)]
+    if fee is None:
+        cons = [LinearConstraint(hstack([csr_matrix(np.ones((1, nx_))), csr_matrix((1, ny))]), k, k)]
+    else:  # knapsack: total fees within the budget
+        cons = [LinearConstraint(hstack([csr_matrix(np.asarray(fee, float)[None, :]), csr_matrix((1, ny))]),
+                                 -np.inf, budget)]
+        if max_seeds is not None:  # headcount cap
+            cons.append(LinearConstraint(hstack([csr_matrix(np.ones((1, nx_))), csr_matrix((1, ny))]),
+                                         -np.inf, max_seeds))
     if ny:
         cons.append(LinearConstraint(hstack([-M.A, eye(ny)]).tocsr(), -np.inf, 0))
     integ = np.r_[np.zeros(nx_) if relax else np.ones(nx_), np.zeros(ny)]

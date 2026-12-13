@@ -81,3 +81,79 @@ def test_capped_simplex_projection():
     q = relax.project_capped_simplex(z, 5)
     assert q.sum() == pytest.approx(5, abs=1e-6)
     assert (q >= 0).all() and (q <= 1).all()
+
+
+# ---- budget (knapsack) mode -------------------------------------------------
+
+def test_budget_ip_picks_cheaper_diverse_mix():
+    # one scenario: node 0 (fee 2) and node 1 (fee 1) share a group of 10,
+    # node 2 (fee 1) is alone in a group of 6, node 3 (fee 1) in a group of 5.
+    # With budget 2 the best buy is {1, 2} (10 + 6), not the expensive node 0
+    # (10) and not three people.
+    sc = cascade.Scenarios(cid=np.array([[0, 0, 1, 2]]), size=np.array([10.0, 6.0, 5.0]), n=4)
+    costs = np.array([2.0, 1.0, 1.0, 1.0])
+    r = ip.solve_ip(sc, costs=costs, budget=2, solver="highs", mip_gap=0.0)
+    assert sorted(r["seeds"].tolist()) == [1, 2]
+    assert r["headcount"] == 2 and r["total_cost"] == pytest.approx(2.0)
+    assert r["objective"] == pytest.approx(16.0)
+    # a bigger budget buys a bigger lineup, not a truncated one
+    r3 = ip.solve_ip(sc, costs=costs, budget=3, solver="highs", mip_gap=0.0)
+    assert sorted(r3["seeds"].tolist()) == [1, 2, 3] and r3["objective"] == pytest.approx(21.0)
+
+
+def test_budget_ip_respects_budget_and_matches_brute_force(net, sc):
+    from itertools import combinations
+    costs = greedy.tier_costs(net, fees=(5.0, 2.5, 1.0))
+    cand = np.arange(12)
+    B = 6.0
+    best = max(sc.reach(list(c)) for r in range(1, len(cand) + 1) for c in combinations(cand, r)
+               if costs[list(c)].sum() <= B + 1e-9)
+    r = ip.solve_ip(sc, cand=cand, costs=costs, budget=B, solver="highs", mip_gap=0.0)
+    assert costs[r["seeds"]].sum() <= B + 1e-9
+    assert r["total_cost"] == pytest.approx(costs[r["seeds"]].sum())
+    assert r["headcount"] == len(r["seeds"]) == len(set(r["seeds"].tolist()))
+    assert r["objective"] == pytest.approx(best)
+    assert r["objective"] == pytest.approx(sc.reach(r["seeds"]))
+
+
+def test_budget_greedy_and_degree_fit_budget(net, sc):
+    costs = greedy.tier_costs(net, fees=(5.0, 2.5, 1.0))
+    assert (costs == 5.0).sum() == int(np.ceil(0.1 * net.n))
+    assert (costs >= 2.5).sum() == int(np.ceil(0.4 * net.n))
+    B = 8.0
+    g = greedy.budget_greedy(sc, costs, B)
+    d = greedy.budget_degree_seeds(net, costs, B)
+    r = ip.solve_ip(sc, costs=costs, budget=B, solver="highs", mip_gap=0.0)
+    for seeds in (g["seeds"], d, r["seeds"]):
+        assert costs[seeds].sum() <= B + 1e-9
+    assert g["objective"] == pytest.approx(sc.reach(g["seeds"]))
+    assert r["objective"] >= g["objective"] - 1e-9
+    assert r["objective"] >= sc.reach(d) - 1e-9
+
+
+def test_headcount_cap_in_budget_mode(net, sc):
+    # toy: with budget 3 the best buy is {1, 2, 3}; a cap of 2 forces {1, 2}
+    toy = cascade.Scenarios(cid=np.array([[0, 0, 1, 2]]), size=np.array([10.0, 6.0, 5.0]), n=4)
+    costs4 = np.array([2.0, 1.0, 1.0, 1.0])
+    r = ip.solve_ip(toy, costs=costs4, budget=3, max_seeds=2, solver="highs", mip_gap=0.0)
+    assert sorted(r["seeds"].tolist()) == [1, 2] and r["headcount"] == 2
+    # on the random graph every method obeys both the budget and the cap
+    costs = greedy.tier_costs(net, fees=(5.0, 2.5, 1.0))
+    B, cap = 12.0, 3
+    r = ip.solve_ip(sc, costs=costs, budget=B, max_seeds=cap, solver="highs", mip_gap=0.0)
+    g = greedy.budget_greedy(sc, costs, B, max_seeds=cap)
+    d = greedy.budget_degree_seeds(net, costs, B, max_seeds=cap)
+    for seeds in (r["seeds"], g["seeds"], d):
+        assert len(seeds) <= cap and costs[seeds].sum() <= B + 1e-9
+    assert r["headcount"] <= cap
+    assert r["objective"] >= g["objective"] - 1e-9
+    assert r["objective"] >= sc.reach(d) - 1e-9
+    uncapped = ip.solve_ip(sc, costs=costs, budget=B, solver="highs", mip_gap=0.0)
+    assert uncapped["objective"] >= r["objective"] - 1e-9
+
+
+def test_cardinality_mode_unchanged_by_budget_option(sc):
+    a = ip.solve_ip(sc, K, solver="highs", mip_gap=0.0)
+    assert len(a["seeds"]) == K and "headcount" not in a
+    with pytest.raises(ValueError):
+        ip.solve_ip(sc, costs=np.ones(sc.n))
